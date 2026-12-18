@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f5f0">
+<title>QURAN REVISION TRACKER</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Hifz">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one calm column. Day strip on top, a summary card, then full-width rows that are easy to tap one-handed.
+   Must-do work uses the chosen accent colour (set in Settings), can-wait work is neutral, amber marks anything that needs focus, red anything late. */
+:root {
+  --bg: #f2f5f0; --surface: #ffffff; --ink: #17221d; --muted: #5a6a60; --line: #dbe3db;
+  --accent: #1d5c46; --on-accent: #ffffff; --accent-soft: #e0eee6;
+  --amber: #8f5305; --amber-soft: #fbefd6;
+  --clay: #a53a29; --clay-soft: #fae5e0;
+  --font: 'Figtree', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1612; --surface: #16201b; --ink: #e7efe9; --muted: #9db0a4; --line: #26342b;
+    --accent: #6cc9a0; --on-accent: #0a1a12; --accent-soft: #1b3228;
+    --amber: #e8b660; --amber-soft: #33280f;
+    --clay: #ee9482; --clay-soft: #3b201b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1612; --surface: #16201b; --ink: #e7efe9; --muted: #9db0a4; --line: #26342b;
+  --accent: #6cc9a0; --on-accent: #0a1a12; --accent-soft: #1b3228;
+  --amber: #e8b660; --amber-soft: #33280f;
+  --clay: #ee9482; --clay-soft: #3b201b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.45; -webkit-text-size-adjust: 100%; font-variant-numeric: tabular-nums; }
+body.locked { overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+/* every word on the page is in capitals; only the backup text, which is data, keeps its case */
+body { text-transform: uppercase; letter-spacing: .025em; }
+textarea { text-transform: none; letter-spacing: normal; }
+button { cursor: pointer; }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 72px; }
+.muted { color: var(--muted); font-size: 14px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.loading { padding: 48px 0; text-align: center; color: var(--muted); }
+
+.top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.top-l { flex: 1 1 auto; min-width: 0; }
+.top h1 { font-size: 22px; font-weight: 700; letter-spacing: .03em; }
+.sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.top-r { display: flex; gap: 8px; flex: none; }
+
+.btn { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 16px; min-height: 44px; font-weight: 600; }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn.ghost:hover { border-color: var(--muted); }
+.link { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 8px 4px; min-height: 40px; }
+.link:hover { text-decoration: underline; }
+.sec-h .link { flex: none; white-space: nowrap; }
+
+.strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -2px; scrollbar-width: thin; }
+.day { flex: 0 0 54px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 7px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.day .dw { font-size: 12px; color: var(--muted); }
+.day .dd { font-size: 18px; font-weight: 700; line-height: 1.1; }
+.day .dbar { width: 28px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 3px; }
+.day .dbar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.day.today .dd::after { content: ''; display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin: 2px auto 0; }
+.day.miss { border-color: var(--clay); }
+.day.miss .dbar { background: var(--clay-soft); }
+.day.sel { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.day.sel .dw { color: var(--on-accent); opacity: .85; }
+.day.sel .dbar { background: rgba(255,255,255,.3); }
+.day.sel .dbar i { background: var(--on-accent); }
+.day.sel.today .dd::after { background: var(--on-accent); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.card.dayview { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.day-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.day-h h2 { font-size: 22px; font-weight: 700; }
+.hint { color: var(--muted); font-size: 14px; }
+.meter-top { display: flex; align-items: baseline; gap: 8px; }
+.big { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.of { color: var(--muted); }
+.bar { height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 10px 0; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 6px; transition: width .2s ease; }
+.splits { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--line); color: var(--ink); }
+.pill.must { background: var(--accent-soft); color: var(--accent); }
+.pill.wait { background: var(--line); color: var(--muted); }
+.pill.pick { background: var(--amber-soft); color: var(--amber); }
+.pill.warn { background: var(--clay-soft); color: var(--clay); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px 6px 8px; min-height: 44px; font-weight: 600; }
+.switch .knob { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; }
+.switch .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--muted); transition: transform .15s; }
+.switch[aria-checked="true"] { border-color: var(--accent); }
+.switch[aria-checked="true"] .knob { background: var(--accent); }
+.switch[aria-checked="true"] .knob::after { transform: translateX(14px); box-shadow: none; background: var(--on-accent); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 0 12px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+.sec { margin-bottom: 18px; }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.sec-t { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sec-t h3 { font-size: 17px; font-weight: 700; }
+.sec .hint { margin-bottom: 8px; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { display: flex; gap: 6px; align-items: stretch; }
+.row { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 56px; }
+.row:hover { border-color: var(--muted); }
+.box { flex: 0 0 24px; width: 24px; height: 24px; margin-top: 1px; border: 2px solid var(--muted); border-radius: 8px; display: grid; place-items: center; color: var(--on-accent); }
+.row[aria-checked="true"] .box, .row[aria-checked="mixed"] .box { background: var(--accent); border-color: var(--accent); }
+.row[aria-checked="true"] { background: var(--accent-soft); border-color: transparent; }
+.row[aria-checked="true"] .names { color: var(--muted); }
+.body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.names { font-weight: 600; overflow-wrap: anywhere; }
+.meta { font-size: 13px; color: var(--muted); }
+.note.late { color: var(--clay); font-weight: 600; }
+.flag { flex: 0 0 44px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); display: grid; place-items: center; }
+.flag svg path { fill: none; }
+.flag[aria-pressed="true"] { color: var(--amber); background: var(--amber-soft); border-color: transparent; }
+.flag[aria-pressed="true"] svg path { fill: currentColor; }
+.item.focus .row { border-left: 4px solid var(--amber); }
+.item.redo.focus .row { border-left-color: var(--amber); }
+.item.missed .row { border-left: 4px solid var(--clay); }
+.empty { color: var(--muted); padding: 8px 2px; }
+.note-card { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin-bottom: 18px; font-size: 15px; }
+.note-card.warn { background: var(--clay-soft); }
+.empty-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin-bottom: 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+#surah-list + .actions { margin-top: 16px; }
+.foot { margin-top: 18px; font-size: 13px; color: var(--muted); }
+#sync[data-state="device"] { color: var(--amber); }
+
+#sheet[hidden] { display: none; }
+.backdrop { position: fixed; inset: 0; background: rgba(8, 14, 11, .55); z-index: 20; }
+.sheet { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; max-height: 90%; display: flex; flex-direction: column; background: var(--bg); border-radius: 18px 18px 0 0; border: 1px solid var(--line); outline: none; }
+@media (min-width: 720px) { .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 600px; max-height: 84%; transform: translate(-50%, -50%); border-radius: 18px; } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { font-size: 20px; }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 1px solid var(--line); border-radius: 12px; }
+.sheet-body { overflow-y: auto; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sheet-note { color: var(--muted); font-size: 14px; }
+.juz-title { font-size: 15px; font-weight: 700; margin-top: 6px; position: sticky; top: -14px; background: var(--bg); padding: 6px 0; }
+#lesson-form { display: flex; flex-direction: column; gap: 12px; }
+#lesson-form .seg { display: flex; }
+#lesson-form .seg button { flex: 1; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+input[type="number"], input[type="date"], input[type="search"], select, textarea { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
+textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; resize: vertical; }
+.preview { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.err { color: var(--clay); font-size: 14px; font-weight: 600; min-height: 0; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.setting { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.setting:last-child { border-bottom: 0; }
+.setting h3 { font-size: 17px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.sw { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-weight: 600; text-align: left; }
+.sw i { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; background: var(--sw, var(--accent)); }
+.sw[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.setting .seg { align-self: flex-start; }
+.juz-tools { display: flex; gap: 12px; margin-bottom: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.pg { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 600; color: var(--muted); }
+.pg.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.pg.rec { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--line); border-radius: 14px; }
+.tabs button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 700; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.controls input[type="search"] { flex: 1 1 180px; min-width: 0; width: auto; }
+select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; font-weight: 500; }
+.prog { font-size: 13px; font-weight: 600; color: var(--accent); margin-top: 1px; }
+.box.plus { border-style: dashed; color: var(--muted); font-size: 20px; font-weight: 700; line-height: 1; }
+.chip.c-add { background: transparent; border: 1px dashed var(--line); }
+.seg.sm button { padding: 0 6px; font-size: 13px; white-space: nowrap; flex: 1 1 auto; }
+.clock { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.card.khatma { margin-bottom: 18px; }
+.card.khatma .clock { border-top: 0; padding-top: 0; margin-top: 0; }
+.clock-h { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.clock-r { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.clock-r > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ck { font-size: 12px; font-weight: 600; color: var(--muted); }
+.cv { font-size: 22px; font-weight: 700; line-height: 1.15; }
+.cs { font-size: 13px; color: var(--muted); }
+.hist { margin-top: 10px; font-size: 14px; }
+.hist summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 6px 0; }
+.hist ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.hist li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.hist li span:last-child { color: var(--muted); text-align: right; }
+.back { display: block; padding-left: 0; margin: -6px 0 4px; }
+.naf-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.naf-juz { margin-bottom: 10px; }
+.naf-juz .juz-title { position: static; background: none; padding: 10px 0 6px; }
+.juz-sub { font-size: 13px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
+.num { display: inline-block; min-width: 2ch; margin-right: 8px; color: var(--muted); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
+.chip.c-new { background: var(--amber-soft); color: var(--amber); }
+.chip.c-frag { background: var(--clay-soft); color: var(--clay); }
+.chip.c-today { background: var(--accent-soft); color: var(--accent); }
+.chip.c-done { background: var(--accent); color: var(--on-accent); }
+.row[aria-checked="true"] .chip { background: var(--surface); }
+.chip.c-focus { background: var(--amber-soft); color: var(--amber); }
+.row[aria-checked="true"] .chip.c-new { background: var(--amber-soft); }
+.row[aria-checked="true"] .chip.c-frag { background: var(--clay-soft); }
+.row[aria-checked="true"] .chip.c-done { background: var(--accent); }
+.row[aria-checked="true"] .chip.c-focus { background: var(--amber-soft); }
+.item.redo .row { border-left: 4px solid var(--clay); }
+.item.redo.missed .row { border-left-color: var(--clay); }
+.flag.more { color: var(--accent); }
+.pg.frag { background: var(--clay-soft); border-color: var(--clay); color: var(--clay); }
+.toast-btn { background: none; border: 0; margin-left: 14px; padding: 4px 2px; min-height: 32px; color: inherit; font-weight: 700; text-decoration: underline; }
+
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; z-index: 40; width: max-content; max-width: calc(100% - 32px); transition: opacity .2s, transform .2s; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap"><main id="app" aria-live="off"><p class="loading">Loading your plan…</p></main></div>
+<div id="sheet" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ===== Quran data: 604-page Madani mushaf (surah start pages verified against the King Fahd print index) ===== */
+const NAMES = ["Al-Fatihah","Al-Baqarah","Ali 'Imran","An-Nisa","Al-Ma'idah","Al-An'am","Al-A'raf","Al-Anfal","At-Tawbah","Yunus","Hud","Yusuf","Ar-Ra'd","Ibrahim","Al-Hijr","An-Nahl","Al-Isra","Al-Kahf","Maryam","Ta-Ha","Al-Anbiya","Al-Hajj","Al-Mu'minun","An-Nur","Al-Furqan","Ash-Shu'ara","An-Naml","Al-Qasas","Al-'Ankabut","Ar-Rum","Luqman","As-Sajdah","Al-Ahzab","Saba","Fatir","Ya-Sin","As-Saffat","Sad","Az-Zumar","Ghafir","Fussilat","Ash-Shura","Az-Zukhruf","Ad-Dukhan","Al-Jathiyah","Al-Ahqaf","Muhammad","Al-Fath","Al-Hujurat","Qaf","Adh-Dhariyat","At-Tur","An-Najm","Al-Qamar","Ar-Rahman","Al-Waqi'ah","Al-Hadid","Al-Mujadilah","Al-Hashr","Al-Mumtahanah","As-Saff","Al-Jumu'ah","Al-Munafiqun","At-Taghabun","At-Talaq","At-Tahrim","Al-Mulk","Al-Qalam","Al-Haqqah","Al-Ma'arij","Nuh","Al-Jinn","Al-Muzzammil","Al-Muddaththir","Al-Qiyamah","Al-Insan","Al-Mursalat","An-Naba","An-Nazi'at","'Abasa","At-Takwir","Al-Infitar","Al-Mutaffifin","Al-Inshiqaq","Al-Buruj","At-Tariq","Al-A'la","Al-Ghashiyah","Al-Fajr","Al-Balad","Ash-Shams","Al-Layl","Ad-Duha","Ash-Sharh","At-Tin","Al-'Alaq","Al-Qadr","Al-Bayyinah","Az-Zalzalah","Al-'Adiyat","Al-Qari'ah","At-Takathur","Al-'Asr","Al-Humazah","Al-Fil","Quraysh","Al-Ma'un","Al-Kawthar","Al-Kafirun","An-Nasr","Al-Masad","Al-Ikhlas","Al-Falaq","An-Nas"];
+const STARTS = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,507,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,566,568,570,572,574,575,577,578,580,582,583,585,586,587,587,589,590,591,591,592,593,594,595,595,596,596,597,597,598,598,599,599,600,600,601,601,601,602,602,602,603,603,603,604,604,604];
+/* Verse counts, used only to split a page fairly between surahs that start on the same page. */
+const AYAHS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+
+const TOTAL = 604, WINDOW = 10, DEFAULT_CAP = 60, NEVER = -1000000, SEG_MAX = 24;
+/* Re-memorized surahs: daily for 10 days, every 2nd day to day 30, every 4th day to day 60, then regular review. */
+const REDO_END = 60;
+const redoEvery = d => (d <= 0 ? 0 : d <= 10 ? 1 : d <= 30 ? 2 : d <= REDO_END ? 4 : null);
+
+const juzStart = j => (j === 1 ? 1 : 22 + (j - 2) * 20);
+const juzEnd = j => (j === 30 ? 604 : juzStart(j + 1) - 1);
+const juzOf = p => (p < 22 ? 1 : Math.min(30, Math.floor((p - 22) / 20) + 2));
+
+/* Surah numbers are 1-based everywhere below. Each surah owns the pages from its start page up to the page
+   before the next surah starts; surahs that share a start page each own that one page. A page is split
+   between surahs by verse count when it is worked out as "pages of review". */
+const S_FROM = new Array(115).fill(0), S_TO = new Array(115).fill(0), S_W = new Array(115).fill(0);
+(function buildSurahs() {
+  let i = 0;
+  while (i < 114) {
+    let j = i;
+    while (j + 1 < 114 && STARTS[j + 1] === STARTS[i]) j++;
+    const next = j + 1 < 114 ? STARTS[j + 1] : TOTAL + 1;
+    const span = next - STARTS[i];
+    let ay = 0;
+    for (let k = i; k <= j; k++) ay += AYAHS[k];
+    for (let k = i; k <= j; k++) {
+      S_W[k + 1] = span * AYAHS[k] / ay;
+      S_FROM[k + 1] = STARTS[k];
+      S_TO[k + 1] = Math.max(STARTS[k], (k + 1 < 114 ? STARTS[k + 1] : TOTAL + 1) - 1);
+    }
+    i = j + 1;
+  }
+})();
+const pageCount = s => S_TO[s] - S_FROM[s] + 1;
+const allPages = s => { const a = []; for (let p = S_FROM[s]; p <= S_TO[s]; p++) a.push(p); return a; };
+const weightOf = (s, n) => S_W[s] * n / pageCount(s);
+const surahJuz = s => juzOf(S_FROM[s]);
+const surahJuzSpan = s => { const a = juzOf(S_FROM[s]), b = juzOf(S_TO[s]); return a === b ? '' + a : a + '–' + b; };
+
+/* ===== dates (day numbers, so daylight-saving never shifts a day) ===== */
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+function dayNum(s) {
+  const m = DATE_RE.exec(s);
+  if (!m) throw new Error('bad date: ' + s);
+  return Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000);
+}
+function dateStr(n) {
+  const d = new Date(n * 86400000);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+
+/* ===== page ranges ===== */
+function runsOf(pages) {
+  const out = [];
+  let a = null, b = null;
+  for (const p of pages) {
+    if (a === null) { a = b = p; }
+    else if (p === b + 1) { b = p; }
+    else { out.push([a, b]); a = b = p; }
+  }
+  if (a !== null) out.push([a, b]);
+  return out;
+}
+const rangesStr = pages => runsOf([...pages].sort((x, y) => x - y)).map(([a, b]) => (a === b ? '' + a : a + '-' + b)).join(',');
+function parseRanges(str) {
+  const out = [];
+  if (!str) return out;
+  for (const part of String(str).split(',')) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part.trim());
+    if (!m) throw new Error('bad page range: ' + part);
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    if (a < 1 || b > TOTAL || a > b) throw new Error('page range out of bounds: ' + part);
+    for (let p = a; p <= b; p++) out.push(p);
+  }
+  return out;
+}
+
+/* ===== state =====
+   mem   : surah number -> Set of memorized page numbers
+   les   : surah*1000+page -> 'n' + date (new lesson) or 'r' + date (re-memorized lesson)
+   tags  : Set of surah numbers marked "needs focus"
+   done  : date -> Set of unit keys ticked that day
+   busy  : date -> true                                                                         */
+const MODES = ['auto', 'light', 'dark'];
+function normalizeTheme(t) {
+  const accent = t && typeof t.accent === 'string' && /^[a-z]{3,12}$/.test(t.accent) ? t.accent : 'green';
+  const mode = t && MODES.includes(t.mode) ? t.mode : 'auto';
+  return { accent, mode };
+}
+/* The nawafil list: surahs memorized firmly enough that they are no longer revised in the daily plan.
+   They are ticked off as they are recited in voluntary prayers, and the round only resets once every
+   surah in the list has been ticked.
+     naf      : Set of surah numbers in the list
+     nafDone  : surah -> date it was ticked this round
+     nafRound : rounds completed so far
+     nafStart : the day the current round began (its first tick), or ''
+     nafRounds: finished rounds, newest last, each 'first day|last day' (the last 30 are kept)       */
+const NAF_FIRST = 58; /* Al-Mujadilah, where juz 28 starts: the list starts as juz 28, 29 and 30 */
+function blankState(startDate) {
+  return { v: 3, updatedAt: 0, startDate, cap: DEFAULT_CAP, mem: {}, les: {}, tags: new Set(), done: {}, busy: {}, theme: normalizeTheme(null), naf: new Set(), nafDone: {}, nafRound: 0, nafStart: '', nafRounds: [] };
+}
+function newState(today) {
+  const st = blankState(today);
+  for (let s = 36; s < NAF_FIRST; s++) {
+    const pages = allPages(s).filter(p => p >= juzStart(23));
+    if (pages.length) st.mem[s] = new Set(pages);
+  }
+  for (let s = NAF_FIRST; s <= 114; s++) st.naf.add(s);
+  return st;
+}
+const memSet = (st, s) => st.mem[s] || null;
+const memCount = st => { const seen = new Set(); for (const s in st.mem) for (const p of st.mem[s]) seen.add(p); return seen.size; }; /* distinct mushaf pages touched */
+function memorizedSurahs(st) { return Object.keys(st.mem).map(Number).filter(s => st.mem[s].size).sort((a, b) => a - b); }
+const isFull = (st, s) => !!st.mem[s] && st.mem[s].size === pageCount(s);
+function memWeight(st) { let w = 0; for (const s of memorizedSurahs(st)) w += weightOf(s, st.mem[s].size); return w; }
+
+/* ===== saving and loading ===== */
+function serialize(st) {
+  const mem = {};
+  for (const s of memorizedSurahs(st)) mem[s] = st.mem[s].size === pageCount(s) ? 'all' : rangesStr(st.mem[s]);
+  const groups = {};
+  for (const k of Object.keys(st.les)) {
+    const key = +k, s = Math.floor(key / 1000), p = key % 1000, v = st.les[k];
+    const g = s + '|' + v[0] + '|' + v.slice(1);
+    (groups[g] || (groups[g] = [])).push(p);
+  }
+  const lessons = Object.keys(groups).sort().map(g => g + '|' + rangesStr(groups[g]));
+  const done = {};
+  for (const d of Object.keys(st.done)) if (st.done[d].size) done[d] = [...st.done[d]].join(',');
+  const nafDone = {};
+  for (const s of Object.keys(st.nafDone)) if (st.naf.has(+s)) nafDone[s] = st.nafDone[s];
+  return {
+    v: 3,
+    updatedAt: st.updatedAt,
+    startDate: st.startDate,
+    cap: st.cap,
+    mem,
+    lessons,
+    tags: [...st.tags].sort((a, b) => a - b),
+    done,
+    busy: Object.keys(st.busy).filter(k => st.busy[k]),
+    theme: { accent: st.theme.accent, mode: st.theme.mode },
+    naf: [...st.naf].sort((a, b) => a - b),
+    nafDone,
+    nafRound: st.nafRound,
+    nafStart: st.nafStart,
+    nafRounds: st.nafRounds.slice(-30),
+  };
+}
+
+function deserializeV2(o) {
+  if (typeof o.startDate !== 'string') throw new Error('Backup has no start date.');
+  dayNum(o.startDate);
+  const st = blankState(o.startDate);
+  st.updatedAt = Number(o.updatedAt) || 0;
+  st.cap = Math.min(200, Math.max(10, Number(o.cap) || DEFAULT_CAP));
+  st.theme = normalizeTheme(o.theme);
+  const mem = o.mem && typeof o.mem === 'object' ? o.mem : {};
+  for (const k of Object.keys(mem)) {
+    const s = +k;
+    if (!Number.isInteger(s) || s < 1 || s > 114) continue;
+    const pages = mem[k] === 'all' ? allPages(s) : parseRanges(mem[k]).filter(p => p >= S_FROM[s] && p <= S_TO[s]);
+    if (pages.length) st.mem[s] = new Set(pages);
+  }
+  for (const l of o.lessons || []) {
+    const m = /^(\d+)\|([nr])\|(\d{4}-\d{2}-\d{2})\|(.+)$/.exec(l);
+    if (!m) throw new Error('Bad lesson entry: ' + l);
+    dayNum(m[3]);
+    const s = +m[1];
+    for (const p of parseRanges(m[4])) if (st.mem[s] && st.mem[s].has(p)) st.les[s * 1000 + p] = m[2] + m[3];
+  }
+  for (const t of o.tags || []) { const s = +t; if (Number.isInteger(s) && s >= 1 && s <= 114) st.tags.add(s); }
+  const done = o.done || {};
+  for (const d of Object.keys(done)) {
+    dayNum(d);
+    const set = new Set(String(done[d]).split(',').filter(Boolean).map(k => k.replace(/^(\d+)@\d{4}-\d{2}-\d{2}/, '$1@n').replace(/^(\d+)#\d{4}-\d{2}-\d{2}/, '$1#r')));
+    if (set.size) st.done[d] = set;
+  }
+  for (const d of o.busy || []) { dayNum(d); st.busy[d] = true; }
+  if (o.v === 3) {
+    for (const s of o.naf || []) { const n = +s; if (Number.isInteger(n) && n >= 1 && n <= 114 && !(st.mem[n] && st.mem[n].size)) st.naf.add(n); }
+    const nd = o.nafDone && typeof o.nafDone === 'object' ? o.nafDone : {};
+    for (const k of Object.keys(nd)) { const n = +k; if (st.naf.has(n)) { dayNum(nd[k]); st.nafDone[n] = nd[k]; } }
+    st.nafRound = Math.max(0, Math.floor(Number(o.nafRound) || 0));
+    for (const r of o.nafRounds || []) {
+      const [a, b] = String(r).split('|');
+      if (a && b) { dayNum(a); dayNum(b); st.nafRounds.push(a + '|' + b); }
+    }
+    st.nafRounds = st.nafRounds.slice(-30);
+    if (o.nafStart) { dayNum(o.nafStart); st.nafStart = o.nafStart; }
+    nafFixStart(st);
+  }
+  return st;
+}
+
+/* Saved before the nawafil list existed: juz 28, 29 and 30 move out of the revision plan into it. */
+function upgradeToNawafil(st) {
+  for (let s = NAF_FIRST; s <= 114; s++) {
+    st.naf.add(s);
+    for (const p of allPages(s)) delete st.les[s * 1000 + p];
+    delete st.mem[s];
+    st.tags.delete(s);
+  }
+  st.migrated = true;
+  return st;
+}
+
+/* The first version of the tracker stored memorized pages. Turn that into surahs, lessons and ticks. */
+function migrateV1(o) {
+  if (typeof o.startDate !== 'string') throw new Error('Backup has no start date.');
+  dayNum(o.startDate);
+  const st = blankState(o.startDate);
+  st.updatedAt = Number(o.updatedAt) || 0;
+  st.cap = Math.min(200, Math.max(10, Number(o.cap) || DEFAULT_CAP));
+  st.theme = normalizeTheme(o.theme);
+  const memP = new Set(parseRanges(o.mem)), tagP = new Set(parseRanges(o.tags));
+  const learned = {};
+  for (const r of o.learned || []) {
+    const m = /^(\d+)-(\d+)@(\d{4}-\d{2}-\d{2})$/.exec(r);
+    if (!m) throw new Error('Bad lesson entry: ' + r);
+    dayNum(m[3]);
+    for (let p = +m[1]; p <= +m[2]; p++) if (memP.has(p)) learned[p] = m[3];
+  }
+  for (let s = 1; s <= 114; s++) {
+    const pages = allPages(s).filter(p => memP.has(p));
+    if (!pages.length) continue;
+    st.mem[s] = new Set(pages);
+    let tagged = false;
+    for (const p of pages) { if (learned[p]) st.les[s * 1000 + p] = 'n' + learned[p]; if (tagP.has(p)) tagged = true; }
+    if (tagged) st.tags.add(s);
+  }
+  for (const d of o.busy || []) { dayNum(d); st.busy[d] = true; }
+  const done = o.done || {};
+  for (const d of Object.keys(done)) {
+    const D = new Set(parseRanges(done[d]));
+    if (!D.size) continue;
+    const all = collectUnits(st, dayNum(d));
+    const keys = new Set();
+    for (const list of [all.newU, all.recentU, all.redoU, all.regU]) for (const u of list) if (u.pages.every(p => D.has(p))) keys.add(u.key);
+    if (keys.size) st.done[d] = keys;
+  }
+  st.migrated = true;
+  return st;
+}
+
+function deserialize(o) {
+  if (!o || typeof o !== 'object' || (o.v !== 1 && o.v !== 2 && o.v !== 3)) throw new Error('This is not a revision tracker backup.');
+  if (o.v === 1) return upgradeToNawafil(migrateV1(o));
+  if (o.v === 2) return upgradeToNawafil(deserializeV2(o));
+  return deserializeV2(o);
+}
+
+/* ===== mutations ===== */
+function setDone(st, date, keys, on) {
+  const s = st.done[date] || (st.done[date] = new Set());
+  for (const k of keys) { if (on) s.add(k); else s.delete(k); }
+  if (!s.size) delete st.done[date];
+}
+function setSurahMemorized(st, s, on) {
+  if (on) { st.mem[s] = new Set(allPages(s)); st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st); return; }
+  for (const p of allPages(s)) delete st.les[s * 1000 + p];
+  delete st.mem[s];
+  st.tags.delete(s);
+}
+function togglePage(st, s, p) {
+  if (p < S_FROM[s] || p > S_TO[s]) return;
+  const set = st.mem[s] || (st.mem[s] = new Set());
+  if (set.has(p)) { set.delete(p); delete st.les[s * 1000 + p]; if (!set.size) { delete st.mem[s]; st.tags.delete(s); } }
+  else set.add(p);
+}
+/* kind: 'new' (10-day revision) or 'redo' (re-memorized, fragile plan). Returns the number of pages affected. */
+function addLesson(st, kind, s, from, to, date) {
+  const set = st.mem[s] || (st.mem[s] = new Set());
+  st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st); /* a surah being learned again belongs to the revision plan, not the nawafil list */
+  let n = 0;
+  for (let p = Math.max(from, S_FROM[s]); p <= Math.min(to, S_TO[s]); p++) {
+    set.add(p);
+    st.les[s * 1000 + p] = (kind === 'redo' ? 'r' : 'n') + date;
+    n++;
+  }
+  return n;
+}
+function clearLessons(st, s) { for (const p of allPages(s)) delete st.les[s * 1000 + p]; }
+/* Start fresh: every tick, missed day and "last reviewed" age is cleared and today becomes day 1.
+   What was memorized stays, and so do lessons (their 10-day and fragile clocks keep their real dates),
+   focus marks, the nawafil list with its ticks, and the settings. Busy days that are still ahead stay. */
+function resetRevision(st, today) {
+  st.done = {};
+  st.startDate = today;
+  for (const d of Object.keys(st.busy)) if (d < today) delete st.busy[d];
+}
+function setTag(st, s, on) { if (on) st.tags.add(s); else st.tags.delete(s); }
+
+/* ---- nawafil list ---- */
+/* When every surah in the list is ticked the round is over: the ticks clear and the round count goes up. */
+/* The round's clock starts with its first tick: no ticks means no clock. */
+function nafFixStart(st) {
+  const days = Object.values(st.nafDone).sort();
+  if (!days.length) st.nafStart = '';
+  else if (!st.nafStart || st.nafStart > days[0]) st.nafStart = days[0];
+}
+/* `date` is the day the round is finished. */
+function nafCheckComplete(st, date) {
+  if (st.naf.size > 0 && [...st.naf].every(s => st.nafDone[s])) {
+    const end = date || Object.values(st.nafDone).sort().pop();
+    st.nafRounds.push((st.nafStart || end) + '|' + end);
+    st.nafRounds = st.nafRounds.slice(-30);
+    st.nafDone = {}; st.nafStart = ''; st.nafRound++;
+    return true;
+  }
+  return false;
+}
+/* Returns true when this tick finished the round. */
+function nafTick(st, s, on, date) {
+  if (!st.naf.has(s)) return false;
+  if (on) st.nafDone[s] = date; else delete st.nafDone[s];
+  nafFixStart(st);
+  return on ? nafCheckComplete(st, date) : false;
+}
+function nafAdd(st, s) { /* leaves the revision plan if it was in it */
+  st.naf.add(s); delete st.nafDone[s]; nafFixStart(st);
+  for (const p of allPages(s)) delete st.les[s * 1000 + p];
+  delete st.mem[s]; st.tags.delete(s);
+}
+function nafRemove(st, s, toPlan, date) {
+  st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st);
+  if (toPlan) st.mem[s] = new Set(allPages(s));
+  return nafCheckComplete(st, date);
+}
+const nafList = st => [...st.naf].sort((a, b) => a - b);
+
+/* What lessons does a surah currently carry on a given day? Used by the Surahs page. */
+function lessonsOf(st, s, dn) {
+  const groups = new Map();
+  for (const p of allPages(s)) {
+    const L = st.les[s * 1000 + p];
+    if (!L) continue;
+    let g = groups.get(L);
+    if (!g) groups.set(L, g = { kind: L[0] === 'r' ? 'redo' : 'new', date: L.slice(1), pages: [] });
+    g.pages.push(p);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    g.day = dn - dayNum(g.date);
+    g.active = g.day >= 0 && (g.kind === 'new' ? g.day <= WINDOW : g.day <= REDO_END);
+    if (g.active) out.push(g);
+  }
+  return out.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+}
+
+/* ===== units: one tick = one surah (or the memorized or lesson part of one) =====
+   A surah above 24 pages is cut into equal parts so a day can still be packed. */
+function makeUnits(s, pages, baseKey, extra) {
+  const w = weightOf(s, pages.length);
+  const k = w > SEG_MAX ? Math.ceil(w / SEG_MAX) : 1;
+  const out = [];
+  for (let i = 0; i < k; i++) {
+    const pg = pages.slice(Math.floor(i * pages.length / k), Math.floor((i + 1) * pages.length / k));
+    if (!pg.length) continue;
+    out.push(Object.assign({ key: k > 1 ? baseKey + ':' + (i + 1) : baseKey, s, name: NAMES[s - 1], pages: pg, a: pg[0], b: pg[pg.length - 1], count: pg.length, w: weightOf(s, pg.length), seg: k > 1 ? i + 1 : 0, segOf: k, whole: pg.length === pageCount(s) }, extra));
+  }
+  return out;
+}
+
+function collectUnits(st, dn) {
+  const newU = [], recentU = [], redoU = [], regU = [];
+  const dcache = {};
+  const dnOf = d => (dcache[d] !== undefined ? dcache[d] : (dcache[d] = dayNum(d)));
+  for (let s = 1; s <= 114; s++) {
+    const set = st.mem[s];
+    if (!set || !set.size) continue;
+    const pages = [...set].sort((a, b) => a - b);
+    const reg = [], np = [], rp = [];
+    for (const p of pages) {
+      const L = st.les[s * 1000 + p];
+      if (!L) { reg.push(p); continue; }
+      const date = L.slice(1), diff = dn - dnOf(date);
+      if (diff < 0) continue;
+      if (L[0] === 'n' ? diff <= WINDOW : diff <= REDO_END) (L[0] === 'n' ? np : rp).push({ p, diff, date });
+      else reg.push(p);
+    }
+    /* All of a surah's new-lesson pages share one row, however many days they were learned over. */
+    const memN = set.size;
+    const lesson = (list, key, extra) => {
+      const pg = list.map(x => x.p);
+      let newest = list[0];
+      let oldestDay = 0;
+      for (const x of list) { if (x.diff < newest.diff) newest = x; if (x.diff > oldestDay) oldestDay = x.diff; }
+      return makeUnits(s, pg, key, Object.assign({ day: newest.diff, dayMax: oldestDay, learned: newest.date, memN }, extra(newest.diff)));
+    };
+    if (np.length) {
+      const us = lesson(np, s + '@n', d => ({ kind: d === 0 ? 'new' : 'recent', of: WINDOW }));
+      for (const u of us) (u.kind === 'new' ? newU : recentU).push(u);
+    }
+    if (rp.length) for (const u of lesson(rp, s + '#r', d => ({ kind: 'redo', of: REDO_END, every: redoEvery(d) }))) redoU.push(u);
+    if (reg.length) for (const u of makeUnits(s, reg, '' + s, { kind: 'fill', memN })) regU.push(u);
+  }
+  return { newU, recentU, redoU, regU };
+}
+
+const unitLastIn = (last, u) => { let m = Infinity; for (const p of u.pages) { const v = last[u.s * 1000 + p]; if (v < m) m = v; } return m; };
+const byOrder = (x, y) => (x.s - y.s) || (x.seg - y.seg) || (x.a - y.a);
+
+/* ===== the schedule =====
+   One day = new lessons + the previous 10 days' lessons + re-memorized surahs that are due + regular review,
+   with the total kept at or under st.cap pages.
+
+   Regular review is dealt out over a cycle of days:
+     1. all the surahs in regular review are put in a list from longest to shortest;
+     2. a full pass takes N days: pages in the list / daily limit, rounded up, and more only if dealing
+        the list out that way would put more than the limit on one day;
+     3. the list is dealt out one surah at a time, longest first, round and round the N days
+        (3 days: longest -> day 1, next -> day 2, next -> day 3, next -> day 1, ...);
+     4. the cycle starts on the start date (day 1) and then repeats.
+   A day's surahs are shown longest to shortest. New lessons come first and share the limit: when a day is
+   over it, the shortest surahs of that day are left out and come first the next day. A surah whose day
+   passed without being reviewed is carried to the next day the same way.                              */
+/* The number of days one pass takes: the pages divided by the daily limit, rounded up. Dealing the longest surahs
+   out first can still load one day beyond the limit, so the count goes up until every day fits. */
+function cycleLength(pool, totalW, cap) {
+  const n0 = Math.max(1, Math.ceil((totalW - 1e-9) / cap));
+  for (let n = n0; n <= pool.length; n++) {
+    const sums = new Array(n).fill(0);
+    pool.forEach((u, i) => { sums[i % n] += u.w; });
+    if (Math.max(...sums) <= cap + 1e-9) return n;
+  }
+  return n0;
+}
+function planForDay(st, dn, last) {
+  const { newU, recentU, redoU, regU } = collectUnits(st, dn);
+  newU.sort(byOrder);
+  recentU.sort((x, y) => (y.dayMax - x.dayMax) || byOrder(x, y));
+  const redoDue = [], redoRest = [];
+  redoU.sort((x, y) => (y.dayMax - x.dayMax) || byOrder(x, y));
+  for (const u of redoU) {
+    u.last = unitLastIn(last, u);
+    u.age = u.last === NEVER ? null : dn - u.last;
+    u.due = u.every === 0 || u.age === null || u.age >= u.every;
+    (u.due ? redoDue : redoRest).push(u);
+  }
+  const must = [...newU, ...recentU, ...redoDue];
+  let mustW = 0;
+  for (const u of must) mustW += u.w;
+
+  let poolW = 0;
+  for (const u of regU) { u.last = unitLastIn(last, u); u.age = u.last === NEVER ? null : dn - u.last; poolW += u.w; }
+
+  /* deal the list over the days of one pass */
+  const byLength = (x, y) => (y.w - x.w) || byOrder(x, y);
+  const pool = regU.filter(u => u.w <= st.cap + 1e-9).sort(byLength); /* a surah bigger than a whole day could never fit */
+  let poolFitW = 0;
+  for (const u of pool) poolFitW += u.w;
+  const cycleN = cycleLength(pool, poolFitW, st.cap);
+  const k = dn - dayNum(st.startDate);                    /* 0 on day 1 */
+  const mod = (a, n) => ((a % n) + n) % n;
+  const slotToday = mod(k, cycleN);
+  const todayList = [], carried = [];
+  pool.forEach((u, i) => {
+    u.slot = i % cycleN;
+    if (u.slot === slotToday) { todayList.push(u); return; }
+    const p = (k - 1) - mod((k - 1) - u.slot, cycleN);   /* the most recent earlier day this surah was dealt to */
+    if (p >= 0 && u.last < dayNum(st.startDate) + p) { u.carried = true; carried.push(u); }
+  });
+  carried.sort((x, y) => (x.last - y.last) || byLength(x, y));
+
+  let budget = Math.max(0, st.cap - mustW);
+  const fillU = [];
+  for (const u of [...carried, ...todayList]) {
+    if (budget < 0.05 || u.w > budget + 1e-9) break;     /* the rest of the list waits for the next day */
+    fillU.push(u); budget -= u.w;
+  }
+  fillU.sort(byLength);
+  let fillW = 0;
+  for (const u of fillU) fillW += u.w;
+
+  const all = new Map();
+  for (const list of [newU, recentU, redoU, regU]) for (const u of list) all.set(u.key, u);
+  const keys = new Set([...must, ...fillU].map(u => u.key));
+  const mustKeys = new Set(must.map(u => u.key));
+  return {
+    date: dateStr(dn), dn, newU, recentU, redoU: redoDue, redoRest, fillU,
+    mustW, fillW, total: mustW + fillW, over: mustW > st.cap + 1e-9,
+    mustCount: must.length, fillCount: fillU.length, poolW, keys, mustKeys, all, cycleN, cycleDay: slotToday + 1,
+  };
+}
+
+/* Plans for every day from the start date to `ahead` days past today.
+   Past days only count what was ticked. Today and later assume the plan gets done.
+   snapFor: a date, or a list of dates, to also return the "last reviewed" table as it stood that morning. */
+function buildSchedule(st, today, ahead, snapFor) {
+  const tN = dayNum(today);
+  const sN = Math.min(dayNum(st.startDate), tN);
+  const last = new Int32Array(115 * 1000).fill(NEVER);
+  const want = new Set(snapFor ? (Array.isArray(snapFor) ? snapFor : [snapFor]) : []);
+  const plans = {}, snaps = {};
+  /* The khatma of the revision plan: one pass is over when every page in the plan has been ticked at least once.
+     The first pass begins on day 1 and each next one the day after the last finished. Only real ticks count. */
+  const seen = new Set(), passes = [];
+  let passStart = sN, passPlan = null;
+  for (let dn = sN; dn <= tN + ahead; dn++) {
+    const ds = dateStr(dn);
+    if (want.has(ds)) snaps[ds] = last.slice();
+    const plan = planForDay(st, dn, last);
+    plans[ds] = plan;
+    const rev = new Set(st.done[ds] || []);
+    if (dn >= tN) for (const k of plan.keys) rev.add(k);
+    for (const k of rev) {
+      const u = plan.all.get(k);
+      if (u) for (const p of u.pages) last[u.s * 1000 + p] = dn;
+    }
+    if (dn <= tN) {
+      for (const k of st.done[ds] || []) { const u = plan.all.get(k); if (u) for (const p of u.pages) seen.add(u.s * 1000 + p); }
+      passPlan = plan;
+      let all = plan.all.size > 0;
+      for (const u of plan.all.values()) { for (const p of u.pages) if (!seen.has(u.s * 1000 + p)) { all = false; break; } if (!all) break; }
+      if (all) { passes.push(dateStr(passStart) + '|' + ds); passStart = dn + 1; seen.clear(); }
+    }
+  }
+  /* how far the pass in progress has got, by surah */
+  let sTotal = 0, sDone = 0;
+  if (passPlan) {
+    const left = new Set(), all = new Set();
+    for (const u of passPlan.all.values()) { all.add(u.s); for (const p of u.pages) if (!seen.has(u.s * 1000 + p)) left.add(u.s); }
+    sTotal = all.size; sDone = all.size - left.size;
+  }
+  const pass = { start: dateStr(passStart), day: tN - passStart + 1, surahsTotal: sTotal, surahsDone: sDone, done: passes.slice(-30) };
+  const first = Array.isArray(snapFor) ? snapFor[0] : snapFor;
+  return { plans, snaps, snap: first ? snaps[first] || null : null, first: dateStr(sN), last, pass };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { NAMES, STARTS, AYAHS, TOTAL, WINDOW, REDO_END, SEG_MAX, NEVER, S_FROM, S_TO, S_W, redoEvery, pageCount, allPages, weightOf, surahJuz, surahJuzSpan, juzStart, juzEnd, juzOf, dayNum, dateStr, runsOf, rangesStr, parseRanges, normalizeTheme, blankState, newState, memCount, memorizedSurahs, isFull, memWeight, serialize, deserialize, setDone, setSurahMemorized, togglePage, addLesson, clearLessons, resetRevision, setTag, NAF_FIRST, nafFixStart, nafCheckComplete, nafTick, nafAdd, nafRemove, nafList, lessonsOf, makeUnits, collectUnits, unitLastIn, planForDay, buildSchedule };
+}
+
+/* ===== screen ===== */
+(function () {
+  'use strict';
+  const LS_KEY = 'quran-revision-tracker-v2';
+  const LS_KEY_V1 = 'quran-revision-tracker-v1';
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pad = n => String(n).padStart(2, '0');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = s => document.querySelector(s);
+  const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const dow = ds => new Date(dayNum(ds) * 86400000).getUTCDay();
+  const dom = ds => +ds.slice(8, 10);
+  const mon = ds => MO[+ds.slice(5, 7) - 1];
+  const shortDate = ds => WD[dow(ds)] + ' ' + dom(ds) + ' ' + mon(ds);
+  const longDate = ds => WDL[dow(ds)] + ', ' + dom(ds) + ' ' + mon(ds);
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const isInt = w => Math.abs(w - Math.round(w)) < 0.05;
+  /* page weights are estimates for surahs that share a page, so they are shown with a tilde unless they are whole */
+  const fmtW = w => (w < 0.95 ? 'under a page' : (isInt(w) ? '' : '≈ ') + plural(Math.round(w), 'page'));
+  const numW = w => (isInt(w) ? '' : '≈ ') + Math.round(w);
+  const rangeTxt = pages => 'p.' + rangesStr(pages).replace(/,/g, ', ').replace(/-/g, '–');
+  const spanTxt = (a, b) => (b > a ? 'p.' + a + '–' + b : 'p.' + a);
+  const norm = x => String(x).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  const ICON = {
+    check: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    dash: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 8h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    flag: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 14V2.5h7.2L9.7 5.3 11.2 8H4" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+    close: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    more: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  };
+
+  /* ---------- state ---------- */
+  let today = localToday();
+  const loadLocal = () => {
+    for (const key of [LS_KEY, LS_KEY_V1]) {
+      try { const raw = localStorage.getItem(key); if (raw) return deserialize(JSON.parse(raw)); } catch (e) { /* storage may be missing or unreadable */ }
+    }
+    return null;
+  };
+  let st = loadLocal() || newState(today);
+  let loaded = false;
+  const ui = { view: 'plan', sel: today, filter: 'all', sf: memorizedSurahs(st).length ? 'mem' : 'all', q: '', nf: 'all', nq: '', sheet: null, sheetS: 0, lf: null, open: new Set([]), sync: 'connecting', scrollSel: true, confirmRestore: false, undoDoc: null };
+  let ctx = null;
+
+  /* ---------- colour themes: every colour in the page is a token set here ---------- */
+  const ACCENTS = [
+    { id: 'green', name: 'Green', h: 150, s: 1, light: '#1d5c46', dark: '#6cc9a0' },
+    { id: 'teal', name: 'Teal', h: 188, s: 1, light: '#0f6b73', dark: '#5fd0d6' },
+    { id: 'blue', name: 'Blue', h: 214, s: 1, light: '#1d5bb5', dark: '#7db4f5' },
+    { id: 'violet', name: 'Violet', h: 250, s: 1, light: '#4b49b5', dark: '#aeaaf5' },
+    { id: 'plum', name: 'Plum', h: 310, s: 1, light: '#8a2f7a', dark: '#e5a0d8' },
+    { id: 'graphite', name: 'Graphite', h: 215, s: 0.3, light: '#3b4a5a', dark: '#b7c4d3' },
+  ];
+  const SEM = {
+    light: { '--amber': '#8f5305', '--amber-soft': '#fbefd6', '--clay': '#a53a29', '--clay-soft': '#fae5e0' },
+    dark: { '--amber': '#e8b660', '--amber-soft': '#33280f', '--clay': '#ee9482', '--clay-soft': '#3b201b' },
+  };
+  const hsl = (h, s, l) => 'hsl(' + h + ',' + Math.round(s) + '%,' + l + '%)';
+  function viewerDark() {
+    const a = document.documentElement.getAttribute('data-theme');
+    if (a === 'dark') return true;
+    if (a === 'light') return false;
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  const isDark = () => st.theme.mode === 'dark' || (st.theme.mode === 'auto' && viewerDark());
+  function tokens(id, dark) {
+    const a = ACCENTS.find(x => x.id === id) || ACCENTS[0], s = a.s;
+    if (!dark) return Object.assign({ '--bg': hsl(a.h, 20 * s, 95), '--surface': '#ffffff', '--ink': hsl(a.h, 26 * s, 11), '--muted': hsl(a.h, 14 * s, 37), '--line': hsl(a.h, 16 * s, 86), '--accent': a.light, '--on-accent': '#ffffff', '--accent-soft': hsl(a.h, 40 * s, 91) }, SEM.light);
+    return Object.assign({ '--bg': hsl(a.h, 24 * s, 8), '--surface': hsl(a.h, 22 * s, 12), '--ink': hsl(a.h, 24 * s, 93), '--muted': hsl(a.h, 14 * s, 67), '--line': hsl(a.h, 18 * s, 20), '--accent': a.dark, '--on-accent': hsl(a.h, 40 * s, 8), '--accent-soft': hsl(a.h, 30 * s, 18) }, SEM.dark);
+  }
+  function applyTheme() {
+    const dark = isDark(), t = tokens(st.theme.accent, dark), root = document.documentElement;
+    for (const k in t) root.style.setProperty(k, t[k]);
+    root.style.colorScheme = dark ? 'dark' : 'light';
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t['--bg']);
+  }
+  /* widths and swatch colours are set from script so the page never depends on inline style attributes */
+  function paint(root) {
+    root.querySelectorAll('[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; });
+    root.querySelectorAll('[data-sw]').forEach(el => { el.style.setProperty('--sw', el.dataset.sw); });
+  }
+  function appearanceHtml() {
+    const dark = isDark();
+    const sw = ACCENTS.map(a => '<button type="button" class="sw" data-act="accent" data-accent="' + a.id + '" data-sw="' + (dark ? a.dark : a.light) + '" aria-pressed="' + (st.theme.accent === a.id) + '"><i aria-hidden="true"></i><span>' + a.name + '</span></button>').join('');
+    const modes = [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(m => '<button type="button" data-act="mode" data-mode="' + m[0] + '" aria-pressed="' + (st.theme.mode === m[0]) + '">' + m[1] + '</button>').join('');
+    return '<div class="setting"><h3>Appearance</h3><div class="swatches" role="group" aria-label="Colour">' + sw + '</div>' +
+      '<div class="seg" role="group" aria-label="Light or dark">' + modes + '</div><p class="hint">Auto follows your device. This choice is saved with your progress.</p></div>';
+  }
+  function syncThemeControls() {
+    const dark = isDark();
+    document.querySelectorAll('[data-act="accent"]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.accent === st.theme.accent));
+      const a = ACCENTS.find(x => x.id === b.dataset.accent);
+      if (a) b.style.setProperty('--sw', dark ? a.dark : a.light);
+    });
+    document.querySelectorAll('[data-act="mode"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === st.theme.mode)));
+  }
+  applyTheme();
+
+  const saveLocal = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(serialize(st))); } catch (e) { /* ignore */ } };
+  const sheetIsLive = () => ui.sheet === 'extra' || ui.sheet === 'surah' || ui.sheet === 'naf' || ui.sheet === 'nafadd';
+  function commit() {
+    st.updatedAt = Date.now();
+    st.migrated = false;
+    /* the Undo offer only lasts until the next change */
+    if (ui.keepUndo) ui.keepUndo = false;
+    else if (ui.undoDoc) { ui.undoDoc = null; const ub = document.querySelector('#toast .toast-btn'); if (ub) ub.remove(); }
+    saveLocal();
+    queueCloud();
+    render();
+    if (sheetIsLive()) renderSheet();
+  }
+  /* before anything that removes progress: remember the state so the toast can offer Undo */
+  function snapshot() { ui.undoDoc = serialize(st); ui.keepUndo = true; }
+
+  /* ---------- saving to the viewer's account ---------- */
+  const cloud = { ref: null, timer: null, saving: false, again: false };
+  const SYNC_TXT = { connecting: 'Connecting…', cloud: 'Saved to your account', saving: 'Saving…', device: 'Saved on this device only' };
+  function setSync(s) {
+    ui.sync = s;
+    const el = $('#sync');
+    if (el) { el.textContent = SYNC_TXT[s]; el.dataset.state = s; }
+  }
+  function finishLoad() { if (!loaded) { loaded = true; render(); } }
+  function queueCloud() {
+    if (!cloud.ref) return;
+    clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(flushCloud, 600);
+    setSync('saving');
+  }
+  async function flushCloud() {
+    if (cloud.saving) { cloud.again = true; return; }
+    cloud.saving = true;
+    try { await cloud.ref.set(serialize(st)); setSync('cloud'); } catch (e) { setSync('device'); }
+    cloud.saving = false;
+    if (cloud.again) { cloud.again = false; flushCloud(); }
+  }
+  async function initCloud() {
+    let db = null, user = null, uid = null;
+    try {
+      if (typeof claude !== 'undefined' && claude && claude.use) {
+        db = await claude.use('db');
+        user = await claude.use('user');
+        if (db && user) uid = await user.id();
+      }
+    } catch (e) { /* run on this device only */ }
+    if (!db || !uid) { setSync('device'); finishLoad(); return; }
+    try {
+      cloud.ref = db.doc('data/users/' + uid + '/tracker');
+      cloud.ref.onSnapshot(snap => {
+        const definitive = !snap.metadata.fromCache;
+        let upgrade = false;
+        if (snap.exists) {
+          let remote = null;
+          try { remote = deserialize(snap.data()); } catch (e) { remote = null; }
+          if (remote && remote.updatedAt > st.updatedAt) {
+            st = remote; saveLocal(); upgrade = !!remote.migrated;
+            if (loaded) toast('Loaded your latest progress.');
+          } else if (remote && remote.updatedAt < st.updatedAt && definitive) { queueCloud(); }
+          else if (remote && remote.migrated && definitive) { upgrade = true; }
+        } else if (definitive && st.updatedAt > 0) { queueCloud(); }
+        /* progress saved by the first version is stored again in the new form */
+        if (definitive && (upgrade || st.migrated)) { st.migrated = false; saveLocal(); queueCloud(); }
+        if (definitive && ui.sync !== 'saving') setSync('cloud');
+        if (!loaded) loaded = true;
+        render();
+        if (sheetIsLive()) renderSheet();
+      }, () => { setSync('device'); finishLoad(); });
+    } catch (e) { setSync('device'); finishLoad(); }
+  }
+
+  /* ---------- plan rows ---------- */
+  const everyTxt = n => (n === 1 ? 'daily' : n === 2 ? 'every 2nd day' : 'every 4th day');
+  function lessonNote(u) {
+    if (u.kind === 'new') return 'Learned today' + (u.dayMax > 0 ? ' · older pages on day ' + u.dayMax : '');
+    if (u.kind === 'recent') return 'Day ' + u.day + (u.dayMax > u.day ? '–' + u.dayMax : '') + ' of ' + u.of;
+    if (u.kind === 'redo') return u.day === 0 ? 'Re-memorized today' + (u.dayMax > 0 ? ' · older pages on day ' + u.dayMax : '') : 'Re-memorized · day ' + u.day + (u.dayMax > u.day ? '–' + u.dayMax : '') + ' of ' + u.of + ' · ' + everyTxt(u.every);
+    return '';
+  }
+  const ageTxt = age => (age === null || age === undefined ? 'Not reviewed yet' : age <= 0 ? 'Reviewed today' : age === 1 ? 'Last reviewed yesterday' : 'Last reviewed ' + age + ' days ago');
+
+  function rowHtml(u, date, doneSet, plan) {
+    const done = doneSet.has(u.key);
+    const focus = st.tags.has(u.s);
+    const missed = date < today && !done && u.kind !== 'extra';
+    let note = lessonNote(u), late = false;
+    if (u.kind === 'extra') note = (lessonNote(u.base) ? lessonNote(u.base) + ' · ' : '') + ageTxt(u.age);
+    else if (u.kind === 'fill') {
+      note = ageTxt(u.age) + (u.carried ? ' · Carried over' : '');
+      late = u.age !== null && plan && u.age > plan.cycleN + 1;
+    }
+    const part = u.seg ? ' · part ' + u.seg + ' of ' + u.segOf : '';
+    const pc = pageCount(u.s);
+    const prog = u.memN < pc ? '<span class="prog">' + u.memN + '/' + pc + ' pages memorized</span>' : '';
+    return '<div class="item' + (focus ? ' focus' : '') + (missed ? ' missed' : '') + (u.kind === 'redo' || (u.base && u.base.kind === 'redo') ? ' redo' : '') + '">' +
+      '<button class="row" type="button" role="checkbox" aria-checked="' + done + '" data-act="tick" data-key="' + esc(u.key) + '">' +
+      '<span class="box" aria-hidden="true">' + (done ? ICON.check : '') + '</span>' +
+      '<span class="body"><span class="names">' + esc(u.name) + part + '</span>' +
+      '<span class="meta">' + rangeTxt(u.pages) + ' · ' + fmtW(u.w) + ' · <span class="note' + (late ? ' late' : '') + '">' + note + '</span>' +
+      (missed ? ' · <span class="note late">Missed</span>' : '') + '</span>' + prog + '</span></button>' +
+      '<button class="flag" type="button" data-act="tag" data-s="' + u.s + '" aria-pressed="' + focus + '" aria-label="' + (focus ? 'Remove the needs-focus mark from ' : 'Mark as needs focus: ') + esc(u.name) + '" title="NEEDS FOCUS">' + ICON.flag + '</button></div>';
+  }
+
+  function filterUnits(units) {
+    if (ui.filter === 'all') return units;
+    return units.filter(u => (ui.filter === 'focus') === st.tags.has(u.s));
+  }
+  const sumW = units => units.reduce((k, u) => k + u.w, 0);
+
+  function sectionHtml(key, title, pill, pillCls, hint, units, date, doneSet, plan) {
+    if (!units.length) return '';
+    const shown = filterUnits(units);
+    const all = units.every(u => doneSet.has(u.key));
+    return '<section class="sec" aria-labelledby="h-' + key + '"><div class="sec-h"><div class="sec-t"><h3 id="h-' + key + '">' + title + '</h3><span class="pill ' + pillCls + '">' + pill + '</span><span class="muted">' + plural(units.length, 'surah') + ' · ' + fmtW(sumW(units)) + '</span></div>' +
+      '<button class="link" type="button" data-act="tickall" data-sec="' + key + '">' + (all ? 'Clear all' : 'Tick all') + '</button></div>' +
+      (hint ? '<p class="hint">' + hint + '</p>' : '') +
+      '<div class="list">' + (shown.length ? shown.map(u => rowHtml(u, date, doneSet, plan)).join('') : '<p class="empty">Nothing here for this filter.</p>') + '</div></section>';
+  }
+
+  /* ---------- the plan page ---------- */
+  function planHtml(sched) {
+    const plans = sched.plans, plan = ctx.plan, date = ui.sel;
+    const doneSet = st.done[date] || new Set();
+    const busy = !!st.busy[date];
+    const isPast = date < today, isFuture = date > today;
+
+    let reviewedW = 0, mustDoneW = 0, fillDoneW = 0;
+    for (const k of doneSet) {
+      const u = plan.all.get(k);
+      if (!u) continue;
+      reviewedW += u.w;
+      if (plan.mustKeys.has(k)) mustDoneW += u.w; else if (plan.keys.has(k)) fillDoneW += u.w;
+    }
+    const extras = [...doneSet].filter(k => !plan.keys.has(k) && plan.all.has(k)).map(k => plan.all.get(k)).sort((a, b) => (a.s - b.s) || (a.seg - b.seg) || (a.a - b.a));
+    const pct = plan.total ? Math.min(100, Math.round(reviewedW / plan.total * 100)) : 0;
+
+    /* day strip */
+    const tN = dayNum(today), lo = Math.max(dayNum(sched.first), tN - 10), hi = tN + 14;
+    let strip = '<div class="strip" aria-label="Choose a day">';
+    for (let dn = lo; dn <= hi; dn++) {
+      const ds = dateStr(dn), pl = plans[ds];
+      let d = 0;
+      if (pl && st.done[ds]) for (const k of st.done[ds]) if (pl.keys.has(k)) d += pl.all.get(k).w;
+      const r = pl && pl.total ? Math.min(1, d / pl.total) : 0;
+      const miss = ds < today && !!pl && pl.total > 0 && r < 0.995;
+      strip += '<button type="button" class="day' + (ds === date ? ' sel' : '') + (ds === today ? ' today' : '') + (miss ? ' miss' : '') + (r >= 0.995 ? ' full' : '') + '" data-act="selday" data-date="' + ds + '" aria-pressed="' + (ds === date) + '" aria-label="' + longDate(ds) + (ds === today ? ', today' : '') + '">' +
+        '<span class="dw">' + WD[dow(ds)] + '</span><span class="dd">' + dom(ds) + '</span><span class="dbar"><i data-w="' + Math.round(r * 100) + '"></i></span></button>';
+    }
+    strip += '</div>';
+
+    let body = '';
+    if (!memorizedSurahs(st).length) {
+      body = '<div class="card empty-card"><h3>Nothing in the revision plan</h3><p>Add the surahs you are still revising. The plan builds itself from that. Surahs in your 30-28 list are not part of it.</p><button class="btn" type="button" data-act="view" data-view="manage">Manage plan surahs</button></div>';
+    } else {
+      if (plan.over) body += '<div class="note-card warn" role="note">New lessons, 10-day revision and re-memorized surahs add up to ' + fmtW(plan.mustW) + ', over your ' + st.cap + '-page limit. Regular review is paused until some of them clear.</div>';
+      body += sectionHtml('new', 'New lesson', 'Must do', 'must', '', plan.newU, date, doneSet, plan);
+      body += sectionHtml('recent', '10-day revision', 'Must do', 'must', 'Everything you learned in the last 10 days, once a day.', plan.recentU, date, doneSet, plan);
+      body += sectionHtml('redo', 'Re-memorized', 'Must do', 'must', 'Surahs you forgot and learned again stay fragile longer: daily for 10 days, then every 2nd day to day 30, then every 4th day to day 60.', plan.redoU, date, doneSet, plan);
+      if (busy) {
+        body += '<div class="note-card" role="note"><strong>Busy day is on.</strong> ' + (plan.mustCount ? 'Only the must-do surahs are shown. ' : 'Nothing is required today. ') + (plan.fillCount ? fmtW(plan.fillW) + ' of regular review can wait and will lead the next day’s list.' : '') + '</div>';
+      } else {
+        body += sectionHtml('fill', 'Regular review', 'Can wait', 'wait', 'Day ' + plan.cycleDay + ' of ' + plan.cycleN + '. The surahs are dealt out one day at a time, longest first, and then the cycle starts again.' + (plan.fillU.some(u => u.carried) ? ' Carried over means it missed its day or did not fit.' : ''), plan.fillU, date, doneSet, plan);
+      }
+      if (extras.length) {
+        const ex = extras.map(u => Object.assign({}, u, { kind: 'extra', age: 0, base: u }));
+        body += sectionHtml('extra', 'Also reviewed', 'Your pick', 'pick', 'Ticked but not in the plan. They still count toward the day.', ex, date, doneSet, plan);
+      }
+      if (!plan.total && !extras.length) body += '<div class="note-card">Nothing is due on this day.</div>';
+    }
+
+    const over = reviewedW > st.cap + 0.5;
+    const dayNote = isPast ? 'Past day. Unticked surahs were missed and are due again now.' : isFuture ? 'Projection. It updates as you tick things off.' : '';
+    return strip +
+      '<div class="card dayview">' +
+      '<div class="day-h"><div><h2>' + (date === today ? 'Today' : shortDate(date)) + '</h2><p class="muted">' + longDate(date) + (plan.poolW > 0 ? ' · Day ' + plan.cycleDay + ' of ' + plan.cycleN : '') + '</p></div>' +
+      (date !== today ? '<button class="link" type="button" data-act="seltoday">Back to today</button>' : '') + '</div>' +
+      (dayNote ? '<p class="hint">' + dayNote + '</p>' : '') +
+      '<div class="meter" role="group" aria-label="Progress for this day"><div class="meter-top"><span class="big">' + Math.round(reviewedW) + '</span><span class="of">of ' + numW(plan.total) + ' pages planned</span></div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + Math.round(plan.total) + '" aria-valuenow="' + Math.min(Math.round(reviewedW), Math.round(plan.total)) + '"><i data-w="' + pct + '"></i></div>' +
+      '<div class="splits">' + (plan.mustCount ? '<span class="pill must">Must do ' + Math.round(mustDoneW) + '/' + Math.round(plan.mustW) + '</span>' : '') + (plan.fillCount ? '<span class="pill wait">Can wait ' + Math.round(fillDoneW) + '/' + Math.round(plan.fillW) + '</span>' : '') +
+      (over ? '<span class="pill warn">Over your ' + st.cap + '-page limit</span>' : '') + '</div></div>' +
+      '<div class="controls"><button class="switch" type="button" role="switch" aria-checked="' + busy + '" data-act="busy"><span class="knob"></span><span>Busy day</span></button>' +
+      '<div class="seg" role="group" aria-label="Show"><button type="button" data-act="filter" data-f="all" aria-pressed="' + (ui.filter === 'all') + '">All</button><button type="button" data-act="filter" data-f="solid" aria-pressed="' + (ui.filter === 'solid') + '">Solid</button><button type="button" data-act="filter" data-f="focus" aria-pressed="' + (ui.filter === 'focus') + '">Needs focus</button></div></div>' +
+      '</div>' +
+      (date === today ? passCardHtml(sched.pass) : '') +
+      body +
+      '<div class="actions"><button class="btn" type="button" data-act="open-lesson" data-kind="new">Log new lesson</button><button class="btn ghost" type="button" data-act="open-lesson" data-kind="redo">Re-memorized surah</button><button class="btn ghost" type="button" data-act="open-extra">Review something else</button><button class="btn ghost" type="button" data-act="view" data-view="manage">Manage plan surahs</button></div>';
+  }
+
+  /* ---------- manage plan surahs ---------- */
+  /* today's review state per surah: every unit of the surah (plan or not) that is ticked in today's list */
+  function todayReview() {
+    const plan = ctx && ctx.plans[today], byS = {};
+    if (plan) for (const u of plan.all.values()) (byS[u.s] || (byS[u.s] = [])).push(u.key);
+    return { plan, byS, doneSet: st.done[today] || new Set() };
+  }
+  function reviewOf(rv, s) {
+    const keys = rv.byS[s] || [];
+    let done = 0;
+    for (const k of keys) if (rv.doneSet.has(k)) done++;
+    return { total: keys.length, done, all: keys.length > 0 && done === keys.length };
+  }
+  function surahInfo(s, rv, snap, tdn) {
+    const set = st.mem[s];
+    const n = set ? set.size : 0, full = n === pageCount(s);
+    const info = { n, full, lessons: n ? lessonsOf(st, s, tdn) : [], age: undefined, inPlan: 0, nextRedo: null, rev: reviewOf(rv, s) };
+    const todayPlan = rv.plan;
+    if (n && snap) {
+      let m = Infinity;
+      for (const p of set) { const v = snap[s * 1000 + p]; if (v < m) m = v; }
+      info.age = m === NEVER ? null : tdn - m;
+    }
+    if (n && todayPlan) {
+      for (const u of [...todayPlan.newU, ...todayPlan.recentU, ...todayPlan.redoU, ...todayPlan.fillU]) if (u.s === s) info.inPlan++;
+      for (const u of todayPlan.redoRest) if (u.s === s && (info.nextRedo === null || u.every - u.age < info.nextRedo)) info.nextRedo = u.every - u.age;
+    }
+    return info;
+  }
+
+  function surahRowHtml(s, info) {
+    const name = esc(NAMES[s - 1]);
+    const head = '<span class="body"><span class="names"><span class="num">' + s + '</span>' + name + '</span>' +
+      '<span class="meta">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '</span>';
+    const more = '<button class="flag more" type="button" data-act="open-surah" data-s="' + s + '" aria-label="Pages and plans for ' + name + '" title="PAGES AND PLANS">' + ICON.more + '</button>';
+    if (!info.n) {
+      return '<div class="item"><button class="row" type="button" data-act="mem-surah" data-s="' + s + '" aria-label="Add ' + name + ' to your memorized surahs">' +
+        '<span class="box plus" aria-hidden="true">+</span>' + head + '<span class="chips"><span class="chip c-add">Not memorized yet · tap to add</span></span></span></button>' + more + '</div>';
+    }
+    const rv = info.rev;
+    const state = rv.all ? 'true' : rv.done ? 'mixed' : 'false';
+    const chips = [];
+    if (rv.all) chips.push('<span class="chip c-done">Reviewed today</span>');
+    else if (info.inPlan) chips.push('<span class="chip c-today">In today’s plan' + (rv.done ? ' · ' + rv.done + '/' + rv.total + ' done' : '') + '</span>');
+    else if (rv.done) chips.push('<span class="chip c-today">Reviewed part today · ' + rv.done + '/' + rv.total + '</span>');
+    else if (info.age !== undefined) chips.push('<span class="chip c-age">' + ageTxt(info.age) + '</span>');
+    if (!info.full) chips.push('<span class="chip c-part">Memorizing · ' + info.n + '/' + pageCount(s) + ' pages</span>');
+    const span = (list, of) => { const lo = Math.min(...list.map(l => l.day)), hi = Math.max(...list.map(l => l.day)); return 'day ' + (lo === hi ? lo : lo + '–' + hi) + ' of ' + of; };
+    const nl = info.lessons.filter(l => l.kind === 'new'), rl = info.lessons.filter(l => l.kind === 'redo');
+    if (nl.length) chips.push('<span class="chip c-new">' + (nl.every(l => l.day === 0) ? 'New · learned today' : 'New · ' + span(nl, WINDOW)) + '</span>');
+    if (rl.length) chips.push('<span class="chip c-frag">Fragile · ' + span(rl, REDO_END) + (rl.some(l => l.day === 0) ? ' · due today' : '') + '</span>');
+    if (info.nextRedo !== null && rl.length) chips.push('<span class="chip c-age">Next fragile review ' + (info.nextRedo <= 1 ? 'tomorrow' : 'in ' + info.nextRedo + ' days') + '</span>');
+    if (st.tags.has(s)) chips.push('<span class="chip c-focus">Needs focus</span>');
+    return '<div class="item"><button class="row" type="button" role="checkbox" aria-checked="' + state + '" aria-label="Reviewed today: ' + name + '" data-act="rev-surah" data-s="' + s + '">' +
+      '<span class="box" aria-hidden="true">' + (state === 'true' ? ICON.check : state === 'mixed' ? ICON.dash : '') + '</span>' +
+      head + (chips.length ? '<span class="chips">' + chips.join('') + '</span>' : '') + '</span></button>' + more + '</div>';
+  }
+
+  function surahListHtml() {
+    const tdn = dayNum(today), rv = todayReview();
+    const snap = ctx && ctx.snaps[today];
+    const q = norm(ui.q), qNum = /^\d+$/.test(ui.q.trim()) ? +ui.q.trim() : 0;
+    let rows = '', count = 0;
+    for (let s = 1; s <= 114; s++) {
+      if (st.naf.has(s)) continue; /* those are on the 30-28 page */
+      const n = st.mem[s] ? st.mem[s].size : 0, full = n === pageCount(s);
+      if (ui.sf === 'mem' && !n) continue;
+      if (ui.sf === 'not' && full) continue;
+      if (q && !(norm(NAMES[s - 1]).includes(q) || (qNum && s === qNum))) continue;
+      const info = surahInfo(s, rv, snap, tdn);
+      if (ui.sf === 'todo' && !(n && !info.rev.all)) continue;
+      rows += surahRowHtml(s, info);
+      count++;
+    }
+    if (!count) return '<p class="empty">' + (ui.q ? 'No surah matches that search.' : ui.sf === 'mem' ? 'No surahs added yet. Switch to All and tap + on the ones you know.' : ui.sf === 'todo' ? 'Everything you have memorized is reviewed for today.' : 'Every surah is ticked.') + '</p>';
+    return rows;
+  }
+
+  function surahsHtml() {
+    const ms = memorizedSurahs(st);
+    const fullN = ms.filter(s => isFull(st, s)).length, partN = ms.length - fullN;
+    const mw = memWeight(st);
+    let nafW = 0;
+    for (const s of st.naf) nafW += S_W[s];
+    const pct = Math.min(100, Math.round(mw / Math.max(1, TOTAL - nafW) * 100));
+    let nNew = 0, nRedo = 0;
+    const tdn = dayNum(today);
+    for (const s of ms) { const ls = lessonsOf(st, s, tdn); if (ls.some(l => l.kind === 'new')) nNew++; if (ls.some(l => l.kind === 'redo')) nRedo++; }
+    const rv = todayReview();
+    let revN = 0;
+    for (const s of ms) if (reviewOf(rv, s).all) revN++;
+    return '<button class="link back" type="button" data-act="view" data-view="plan">‹ Back to plan</button>' +
+      '<div class="card dayview"><div class="meter"><div class="meter-top"><span class="big">' + ms.length + '</span><span class="of">of ' + (114 - st.naf.size) + ' plan surahs memorized · ' + numW(mw) + ' pages</span></div>' +
+      '<div class="bar" role="progressbar" aria-label="Share of the Quran memorized" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div>' +
+      '<div class="splits"><span class="pill must">Reviewed today ' + revN + ' of ' + ms.length + '</span><span class="pill wait">' + plural(fullN, 'whole surah') + '</span>' + (partN ? '<span class="pill wait">' + partN + ' in progress</span>' : '') + (nNew ? '<span class="pill pick">' + nNew + ' in 10-day revision</span>' : '') + (nRedo ? '<span class="pill warn">' + nRedo + ' fragile</span>' : '') + '</div></div>' +
+      '<p class="hint">The surahs in your daily revision plan. A tick here is a tick in the plan, and the other way round. Tap + to add a surah. Open the arrow for one you just learned, or forgot and learned again.</p>' +
+      '<div class="controls"><input id="surah-q" type="search" inputmode="search" placeholder="Search surahs" aria-label="Search surahs" autocomplete="off" value="' + esc(ui.q) + '">' +
+      '<div class="seg sm" role="group" aria-label="Show">' + [['mem', 'Memorized'], ['todo', 'To review'], ['all', 'All'], ['not', 'Not yet']].map(f => '<button type="button" data-act="sfilter" data-f="' + f[0] + '" aria-pressed="' + (ui.sf === f[0]) + '">' + f[1] + '</button>').join('') + '</div></div></div>' +
+      '<div class="list" id="surah-list">' + surahListHtml() + '</div>' +
+      '<div class="actions"><button class="btn" type="button" data-act="open-lesson" data-kind="new">Log new lesson</button><button class="btn ghost" type="button" data-act="open-lesson" data-kind="redo">Re-memorized surah</button></div>';
+  }
+
+  /* ---------- khatma clocks ---------- */
+  const spanDays = (a, b) => dayNum(b) - dayNum(a) + 1;     /* both ends count */
+  const daysTxt = n => plural(n, 'day');
+  function clockHtml(label, running, sub, lastLabel, last, history, hLabel) {
+    return '<div class="clock" role="group" aria-label="' + label + '"><div class="clock-h">' + label + '</div><div class="clock-r">' +
+      '<div><span class="ck">' + running[0] + '</span><span class="cv">' + running[1] + '</span><span class="cs">' + sub + '</span></div>' +
+      '<div><span class="ck">' + lastLabel + '</span><span class="cv">' + (last ? daysTxt(spanDays(last[0], last[1])) : '–') + '</span><span class="cs">' + (last ? (last[0] === last[1] ? shortDate(last[0]) : shortDate(last[0]) + ' to ' + shortDate(last[1])) : 'None finished yet') + '</span></div></div>' +
+      (history.length > 1 ? '<details class="hist"><summary>All ' + hLabel + ' (' + history.length + ')</summary><ul>' + history.slice().reverse().map((r, i) => '<li><span>' + hLabel.replace(/s$/, '') + ' ' + (history.length - i) + '</span><span>' + daysTxt(spanDays(r[0], r[1])) + ' · ' + (r[0] === r[1] ? shortDate(r[0]) : shortDate(r[0]) + ' to ' + shortDate(r[1])) + '</span></li>').join('') + '</ul></details>' : '') + '</div>';
+  }
+  const splitRounds = list => list.map(r => r.split('|'));
+  function nafClockHtml() {
+    const rounds = splitRounds(st.nafRounds), last = rounds.length ? rounds[rounds.length - 1] : null;
+    const running = st.nafStart ? ['This round', 'Day ' + spanDays(st.nafStart, today)] : ['This round', 'Not started'];
+    const sub = st.nafStart ? 'Since ' + shortDate(st.nafStart) : 'Starts with your first tick';
+    return clockHtml('Khatma timer · 30-28', running, sub, 'Last round', last, rounds, 'rounds').replace(/^<div class="clock"/, '<div class="clock" id="naf-clock"');
+  }
+  function passCardHtml(pass) {
+    if (!memorizedSurahs(st).length || !pass) return '';
+    const done = splitRounds(pass.done), last = done.length ? done[done.length - 1] : null;
+    const fresh = pass.day <= 0;
+    const running = fresh ? ['This khatma', 'Finished'] : ['This khatma', 'Day ' + pass.day];
+    const sub = fresh ? 'The next one starts tomorrow' : 'Since ' + shortDate(pass.start) + ' · ' + pass.surahsDone + ' of ' + pass.surahsTotal + ' surahs';
+    const pct = fresh || !pass.surahsTotal ? 100 : Math.round(pass.surahsDone / pass.surahsTotal * 100);
+    return '<div class="card khatma" id="pass-clock">' + clockHtml('Khatma timer · revision plan', running, sub, 'Last khatma', last, done, 'khatmas') +
+      '<div class="bar" role="progressbar" aria-label="Surahs reviewed this khatma" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div></div>';
+  }
+
+  /* ---------- the nawafil page ---------- */
+  const nafDoneCount = () => { let n = 0; for (const s of st.naf) if (st.nafDone[s]) n++; return n; };
+  const recitedTxt = s => { const d = st.nafDone[s]; return d === today ? 'Recited today' : 'Recited ' + shortDate(d); };
+  function nafRowHtml(s) {
+    const name = esc(NAMES[s - 1]), done = !!st.nafDone[s];
+    return '<div class="item"><button class="row" type="button" role="checkbox" aria-checked="' + done + '" aria-label="Recited in nawafil: ' + name + '" data-act="naf-tick" data-s="' + s + '">' +
+      '<span class="box" aria-hidden="true">' + (done ? ICON.check : '') + '</span>' +
+      '<span class="body"><span class="names"><span class="num">' + s + '</span>' + name + '</span>' +
+      '<span class="meta">' + spanTxt(S_FROM[s], S_TO[s]) + ' · ' + fmtW(S_W[s]) + '</span>' +
+      (done ? '<span class="chips"><span class="chip c-today">' + recitedTxt(s) + '</span></span>' : '') + '</span></button>' +
+      '<button class="flag more" type="button" data-act="open-naf" data-s="' + s + '" aria-label="Options for ' + name + '" title="OPTIONS">' + ICON.more + '</button></div>';
+  }
+  function nafListHtml() {
+    const q = norm(ui.nq), qNum = /^\d+$/.test(ui.nq.trim()) ? +ui.nq.trim() : 0;
+    const groups = {};
+    let count = 0;
+    for (const s of nafList(st)) {
+      const done = !!st.nafDone[s];
+      if (ui.nf === 'left' && done) continue;
+      if (ui.nf === 'done' && !done) continue;
+      if (q && !(norm(NAMES[s - 1]).includes(q) || (qNum && s === qNum))) continue;
+      const j = surahJuz(s);
+      (groups[j] || (groups[j] = [])).push(s);
+      count++;
+    }
+    if (!count) {
+      if (!st.naf.size) return '<div class="card empty-card"><h3>Your 30-28 list is empty</h3><p>Add the surahs you know well enough to recite in nawafil without revising them.</p></div>';
+      return '<p class="empty">' + (ui.nq ? 'No surah matches that search.' : ui.nf === 'left' ? 'Every surah is ticked.' : 'Nothing is ticked yet this round.') + '</p>';
+    }
+    let h = '';
+    for (const j of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
+      const all = nafList(st).filter(s => surahJuz(s) === j), dn = all.filter(s => st.nafDone[s]).length;
+      h += '<section class="naf-juz" aria-label="Juz ' + j + '"><div class="naf-h"><h3 class="juz-title">Juz ' + j + '</h3><span class="muted">' + dn + ' of ' + all.length + ' done</span></div><div class="list">' + groups[j].map(nafRowHtml).join('') + '</div></section>';
+    }
+    return h;
+  }
+  function nafHtml() {
+    const total = st.naf.size, done = nafDoneCount(), left = total - done;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    return '<div class="card dayview"><div class="meter"><div class="meter-top"><span class="big">' + done + '</span><span class="of">of ' + plural(total, 'surah') + ' recited this round</span></div>' +
+      '<div class="bar" role="progressbar" aria-label="Surahs recited this round" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div>' +
+      '<div class="splits"><span class="pill must">Round ' + (st.nafRound + 1) + '</span><span class="pill wait">' + left + ' left</span>' + (st.nafRound ? '<span class="pill pick">' + plural(st.nafRound, 'round') + ' completed</span>' : '') + '</div>' + nafClockHtml() + '</div>' +
+      '<p class="hint">These surahs are memorized well enough that they are not part of the daily plan. Tick a surah each time you recite it in nawafil. The list only starts again once every surah is ticked.</p>' +
+      '<div class="controls"><input id="naf-q" type="search" inputmode="search" placeholder="Search surahs" aria-label="Search surahs" autocomplete="off" value="' + esc(ui.nq) + '">' +
+      '<div class="seg sm" role="group" aria-label="Show">' + [['all', 'All'], ['left', 'Left'], ['done', 'Done']].map(f => '<button type="button" data-act="nfilter" data-f="' + f[0] + '" aria-pressed="' + (ui.nf === f[0]) + '">' + f[1] + '</button>').join('') + '</div></div></div>' +
+      '<div id="naf-list">' + nafListHtml() + '</div>' +
+      '<div class="actions"><button class="btn" type="button" data-act="open-nafadd">Add surahs</button></div>';
+  }
+  function renderNafList() {
+    const el = $('#naf-list');
+    if (el) { el.innerHTML = nafListHtml(); paint(el); }
+  }
+
+  function renderSurahList() {
+    const el = $('#surah-list');
+    if (el) el.innerHTML = surahListHtml();
+  }
+
+  /* ---------- render ---------- */
+  function focusKey() {
+    const a = document.activeElement;
+    if (!a || !a.dataset || !a.dataset.act) return null;
+    const d = a.dataset;
+    return { act: d.act, key: d.key, s: d.s, date: d.date, f: d.f, view: d.view, kind: d.kind };
+  }
+  function render() {
+    if (!loaded) return;
+    const app = $('#app');
+    if (!app) return;
+    applyTheme();
+    const keep = focusKey();
+    const oldStrip = app.querySelector('.strip');
+    const stripLeft = oldStrip ? oldStrip.scrollLeft : 0;
+    const y = window.scrollY;
+    const q = $('#surah-q') || $('#naf-q');
+    const qFocus = q && document.activeElement === q ? q.id : null;
+
+    const sched = buildSchedule(st, today, 14, [ui.sel, today]);
+    if (!sched.plans[ui.sel]) ui.sel = today;
+    ctx = { plans: sched.plans, plan: sched.plans[ui.sel], snaps: sched.snaps, snap: sched.snaps[ui.sel], first: sched.first };
+
+    const ms = memorizedSurahs(st), mw = memWeight(st);
+    let sub = ms.length ? plural(ms.length, 'surah') + ' in plan · ' + numW(mw) + ' pages · full pass ' + plural(sched.plans[today].cycleN, 'day') : 'Nothing in the revision plan';
+    if (ui.view === 'naf') sub = st.naf.size ? plural(st.naf.size, 'surah') + ' · round ' + (st.nafRound + 1) + ' · ' + nafDoneCount() + ' done' : '30-28 list is empty';
+
+    app.innerHTML =
+      '<header class="top"><div class="top-l"><h1>Quran Revision</h1><p class="sub">' + sub + '</p></div>' +
+      '<div class="top-r"><button class="btn ghost" type="button" data-act="open-settings">Settings</button></div></header>' +
+      '<div class="tabs" role="tablist" aria-label="Pages"><button type="button" role="tab" id="tab-plan" aria-selected="' + (ui.view !== 'naf') + '" data-act="view" data-view="plan">Plan</button>' +
+      '<button type="button" role="tab" id="tab-naf" aria-selected="' + (ui.view === 'naf') + '" data-act="view" data-view="naf">30-28</button></div>' +
+      '<div role="tabpanel" aria-labelledby="tab-' + (ui.view === 'naf' ? 'naf' : 'plan') + '">' + (ui.view === 'naf' ? nafHtml() : ui.view === 'manage' ? surahsHtml() : planHtml(sched)) + '</div>' +
+      '<p class="foot"><span id="sync" data-state="' + ui.sync + '">' + SYNC_TXT[ui.sync] + '</span></p>';
+
+    paint(app);
+    const strip2 = app.querySelector('.strip');
+    if (strip2) {
+      strip2.scrollLeft = stripLeft;
+      if (ui.scrollSel) {
+        const s = strip2.querySelector('.day.sel');
+        if (s) strip2.scrollLeft = s.offsetLeft - (strip2.clientWidth - s.offsetWidth) / 2;
+        ui.scrollSel = false;
+      }
+    }
+    window.scrollTo(0, y);
+    if (qFocus) { const q2 = $('#' + qFocus); if (q2) { q2.focus({ preventScroll: true }); const L = q2.value.length; try { q2.setSelectionRange(L, L); } catch (e) { /* ignore */ } } }
+    else if (keep) {
+      let sel = '[data-act="' + keep.act + '"]';
+      for (const k of ['key', 's', 'date', 'f', 'view', 'kind']) if (keep[k] !== undefined) sel += '[data-' + k + '="' + String(keep[k]).replace(/"/g, '') + '"]';
+      let el = null;
+      try { el = app.querySelector(sel); } catch (e) { el = null; }
+      if (el && el !== document.activeElement) el.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- sheets ---------- */
+  function toast(msg, undoable) {
+    const t = $('#toast');
+    if (!t) return;
+    t.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    t.appendChild(span);
+    if (undoable) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-btn'; b.dataset.act = 'undo'; b.textContent = 'Undo';
+      t.appendChild(b);
+    }
+    t.classList.add('on');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => t.classList.remove('on'), undoable ? 6000 : 2800);
+  }
+
+  function lessonDefaults(kind, s0, date) {
+    let s = s0;
+    if (!s) {
+      const partial = memorizedSurahs(st).filter(k => !isFull(st, k));
+      if (kind === 'new' && partial.length) {
+        /* carry on with the surah that was worked on most recently */
+        const newest = {};
+        for (const k of Object.keys(st.les)) { const v = st.les[k]; if (v[0] === 'n') { const sn = Math.floor(+k / 1000); if (!newest[sn] || v.slice(1) > newest[sn]) newest[sn] = v.slice(1); } }
+        partial.sort((a, b) => ((newest[b] || '') < (newest[a] || '') ? -1 : (newest[b] || '') > (newest[a] || '') ? 1 : 0) || a - b);
+        s = partial[0];
+      } else if (kind === 'new') {
+        let lowest = 605;
+        for (const k of memorizedSurahs(st)) for (const p of st.mem[k]) if (p < lowest) lowest = p;
+        const pg = lowest > 1 && lowest < 605 ? lowest - 1 : 1;
+        s = 1;
+        for (let i = 114; i >= 1; i--) if (S_FROM[i] <= pg && pg <= S_TO[i]) { s = i; break; }
+      } else { const m = memorizedSurahs(st); s = m.length ? m[0] : 1; }
+    }
+    const mem = st.mem[s] || new Set();
+    if (kind === 'new') {
+      const un = allPages(s).filter(p => !mem.has(p));
+      let r;
+      if (!un.length) r = [S_FROM[s], S_TO[s]];
+      else if (!mem.size) r = pageCount(s) <= 2 ? [S_FROM[s], S_TO[s]] : [S_FROM[s], S_FROM[s]];
+      else if (un.length <= 2 && un[un.length - 1] - un[0] === un.length - 1) r = [un[0], un[un.length - 1]];
+      else {
+        let mx = -1;
+        for (const p of mem) if (p > mx) mx = p;
+        const after = un.find(p => p > mx), nx = after !== undefined ? after : un[un.length - 1];
+        r = [nx, nx];
+      }
+      return { kind, s, from: r[0], to: r[1], date: date || today };
+    }
+    let pages = allPages(s).filter(p => mem.has(p));
+    if (!pages.length) pages = allPages(s);
+    return { kind, s, from: pages[0], to: pages[pages.length - 1], date: date || today };
+  }
+
+  function lessonSheetHtml() {
+    const lf = ui.lf;
+    const opts = [];
+    for (let s = 1; s <= 114; s++) opts.push('<option value="' + s + '"' + (s === lf.s ? ' selected' : '') + '>' + s + '. ' + esc(NAMES[s - 1]) + ' (' + spanTxt(S_FROM[s], S_TO[s]) + ')' + (st.naf.has(s) ? ' · 30-28' : '') + '</option>');
+    const redo = lf.kind === 'redo';
+    return '<form id="lesson-form" novalidate>' +
+      '<div class="seg" role="group" aria-label="Kind of lesson"><button type="button" data-act="lf-kind" data-kind="new" aria-pressed="' + !redo + '">New lesson</button><button type="button" data-act="lf-kind" data-kind="redo" aria-pressed="' + redo + '">Re-memorized</button></div>' +
+      '<p class="sheet-note">' + (redo
+        ? 'A surah you forgot and memorized again. It is still fragile, so it is revised daily for 10 days, then every 2nd day until day 30, then every 4th day until day 60, before it joins regular review. It counts inside your ' + st.cap + '-page day.'
+        : 'Something you memorized for the first time. It is revised daily for the next 10 days before it joins regular review, and counts inside your ' + st.cap + '-page day.') + '</p>' +
+      '<label for="l-surah">Surah<select id="l-surah" name="s">' + opts.join('') + '</select></label>' +
+      '<div class="fields"><label for="l-from">From page<input id="l-from" name="from" type="number" inputmode="numeric" min="' + S_FROM[lf.s] + '" max="' + S_TO[lf.s] + '" value="' + lf.from + '" required></label>' +
+      '<label for="l-to">To page<input id="l-to" name="to" type="number" inputmode="numeric" min="' + S_FROM[lf.s] + '" max="' + S_TO[lf.s] + '" value="' + lf.to + '" required></label>' +
+      '<label for="l-date">' + (redo ? 'Re-memorized on' : 'Learned on') + '<input id="l-date" name="date" type="date" max="' + today + '" value="' + esc(lf.date) + '" required></label></div>' +
+      '<div id="lesson-preview" class="preview" aria-live="polite"></div><p id="lesson-err" class="err" role="alert"></p>' +
+      '<div class="sheet-actions"><button class="btn" type="submit">' + (redo ? 'Start fragile plan' : 'Add lesson') + '</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div></form>';
+  }
+
+  function extraSheetHtml() {
+    const plan = ctx && ctx.plan, snap = ctx && ctx.snap;
+    if (!plan) return '';
+    const date = ui.sel, dn = dayNum(date), doneSet = st.done[date] || new Set();
+    let h = '<p class="sheet-note">Pick any surah you have memorized to add it to ' + (date === today ? 'today' : shortDate(date)) + '. Ticked surahs count toward the ' + st.cap + '-page limit.</p>';
+    const units = [...plan.all.values()].sort((a, b) => (a.s - b.s) || (a.seg - b.seg) || (a.a - b.a));
+    if (!units.length) return h + '<p class="empty">Nothing is marked as memorized yet.</p>';
+    let curJuz = 0, list = '';
+    for (const u of units) {
+      const j = surahJuz(u.s);
+      if (j !== curJuz) { if (curJuz) h += '<div class="list">' + list + '</div>'; list = ''; curJuz = j; h += '<h3 class="juz-title">Juz ' + j + '</h3>'; }
+      const last = snap ? unitLastIn(snap, u) : NEVER;
+      const age = last === NEVER || last === Infinity ? null : dn - last;
+      list += rowHtml(Object.assign({}, u, { kind: 'extra', age, base: u }), date, doneSet, null);
+    }
+    h += '<div class="list">' + list + '</div>';
+    return h;
+  }
+
+  function surahSheetHtml() {
+    const s = ui.sheetS, tdn = dayNum(today);
+    const set = st.mem[s] || new Set();
+    const ls = lessonsOf(st, s, tdn);
+    const inNew = new Set(), inRedo = new Set();
+    for (const l of ls) for (const p of l.pages) (l.kind === 'new' ? inNew : inRedo).add(p);
+    let grid = '';
+    for (const p of allPages(s)) {
+      const on = set.has(p);
+      grid += '<button type="button" class="pg' + (on ? ' on' : '') + (on && inNew.has(p) ? ' rec' : '') + (on && inRedo.has(p) ? ' frag' : '') + '" data-act="surah-page" data-s="' + s + '" data-p="' + p + '" aria-pressed="' + on + '" aria-label="Page ' + p + '">' + p + '</button>';
+    }
+    let plan = '';
+    if (ls.length) {
+      plan = '<div class="preview">' + ls.map(l => l.kind === 'new'
+        ? '<div><strong>10-day revision.</strong> ' + rangeTxt(l.pages) + ', ' + (l.day === 0 ? 'learned today' : 'day ' + l.day + ' of ' + WINDOW) + '.</div>'
+        : '<div><strong>Fragile plan.</strong> ' + rangeTxt(l.pages) + ', ' + (l.day === 0 ? 're-memorized today' : 'day ' + l.day + ' of ' + REDO_END) + '.</div>').join('') + '</div>';
+    }
+    return '<p class="sheet-note">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '. Tap the pages you have memorized, and the surah completes itself once every page is ticked. For pages you learned recently, use Just memorized it so their revision starts. Amber pages are in their 10-day revision, red pages are in the fragile plan.</p>' +
+      '<div class="juz-tools"><button class="link" type="button" data-act="surah-all" data-s="' + s + '">Select whole surah</button><button class="link" type="button" data-act="surah-none" data-s="' + s + '">Remove from memorized</button></div>' +
+      '<div class="grid">' + grid + '</div>' + plan +
+      '<div class="setting"><h3>Revision plan</h3><p class="hint">Regular review is the default. Use these when this surah needs more attention than that.</p>' +
+      '<div class="sheet-actions"><button class="btn" type="button" data-act="lesson-for" data-kind="new" data-s="' + s + '">Just memorized it</button><button class="btn ghost" type="button" data-act="lesson-for" data-kind="redo" data-s="' + s + '">Forgot it and re-memorized</button>' +
+      (ls.length ? '<button class="btn ghost" type="button" data-act="clear-lessons" data-s="' + s + '">Back to regular review</button>' : '') + '</div></div>' +
+      '<div class="setting"><h3>30-28 list</h3><p class="hint">For a surah you know so well that it no longer needs revising. It leaves the daily plan and goes on the 30-28 page, where you tick it when you recite it in nawafil.</p>' +
+      '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="to-naf" data-s="' + s + '">Move to 30-28 list</button></div></div>';
+  }
+
+  /* a surah in the nawafil list */
+  function nafSheetHtml() {
+    const s = ui.sheetS, done = st.nafDone[s];
+    if (!st.naf.has(s)) return '<p class="empty">This surah is not in the 30-28 list any more.</p>';
+    return '<p class="sheet-note">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '. In your 30-28 list, so it is not part of the daily revision plan.</p>' +
+      '<div class="preview">' + (done ? '<strong>' + recitedTxt(s) + '.</strong> It stays ticked until every surah in the list has been ticked.' : '<strong>Not recited yet this round.</strong> Tick it on the list when you recite it in nawafil.') + '</div>' +
+      '<div class="setting"><h3>Back to revision</h3><p class="hint">If you start to forget it, move it back to the daily plan. For a surah you forgot and learned again, use the fragile plan.</p>' +
+      '<div class="sheet-actions"><button class="btn" type="button" data-act="naf-to-plan" data-s="' + s + '">Move to revision plan</button><button class="btn ghost" type="button" data-act="lesson-for" data-kind="redo" data-s="' + s + '">Forgot it and re-memorized</button></div></div>' +
+      '<div class="setting"><h3>Remove</h3><p class="hint">Takes it off the list without adding it to the plan.</p>' +
+      '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="naf-remove" data-s="' + s + '">Remove from list</button></div></div>';
+  }
+  function nafAddRow(s) {
+    const name = esc(NAMES[s - 1]), n = st.mem[s] ? st.mem[s].size : 0;
+    const chip = n ? '<span class="chip c-today">In revision plan · moves out of it</span>' : '<span class="chip c-add">Not memorized yet</span>';
+    return '<div class="item"><button class="row" type="button" data-act="naf-add" data-s="' + s + '" aria-label="Add ' + name + ' to the 30-28 list">' +
+      '<span class="box plus" aria-hidden="true">+</span><span class="body"><span class="names"><span class="num">' + s + '</span>' + name + '</span>' +
+      '<span class="meta">' + spanTxt(S_FROM[s], S_TO[s]) + ' · ' + fmtW(S_W[s]) + '</span><span class="chips">' + chip + '</span></span></button></div>';
+  }
+  function nafAddSheetHtml() {
+    const inPlan = [], others = {};
+    for (let s = 1; s <= 114; s++) {
+      if (st.naf.has(s)) continue;
+      if (st.mem[s] && st.mem[s].size) inPlan.push(s); else (others[surahJuz(s)] || (others[surahJuz(s)] = [])).push(s);
+    }
+    let h = '<p class="sheet-note">Add surahs you know well enough to recite in nawafil without revising them. A surah from your revision plan leaves the plan when you add it.</p>';
+    if (inPlan.length) h += '<div class="naf-h"><h3 class="juz-title">In your revision plan</h3><button class="link" type="button" data-act="naf-add-plan">Add all ' + inPlan.length + '</button></div><div class="list">' + inPlan.map(nafAddRow).join('') + '</div>';
+    const js = Object.keys(others).map(Number).sort((a, b) => b - a);
+    if (js.length) h += '<h3 class="juz-title">Other surahs</h3>';
+    for (const j of js) h += '<h4 class="juz-sub">Juz ' + j + '</h4><div class="list">' + others[j].map(nafAddRow).join('') + '</div>';
+    if (!inPlan.length && !js.length) h += '<p class="empty">Every surah is already in the list.</p>';
+    return h;
+  }
+
+  function sheetBody() {
+    if (ui.sheet === 'lesson') return { title: ui.lf && ui.lf.kind === 'redo' ? 'Re-memorized surah' : 'Log new lesson', html: lessonSheetHtml() };
+    if (ui.sheet === 'extra') return { title: 'Review something else', html: extraSheetHtml() };
+    if (ui.sheet === 'surah') return { title: ui.sheetS + '. ' + NAMES[ui.sheetS - 1], html: surahSheetHtml() };
+    if (ui.sheet === 'naf') return { title: ui.sheetS + '. ' + NAMES[ui.sheetS - 1], html: nafSheetHtml() };
+    if (ui.sheet === 'nafadd') return { title: 'Add to 30-28 list', html: nafAddSheetHtml() };
+    if (ui.sheet === 'settings') {
+      const json = JSON.stringify(serialize(st));
+      return { title: 'Settings', html: appearanceHtml() +
+        '<div class="setting"><label for="cap-input">Pages per day (3 juz ≈ 60)<input id="cap-input" type="number" inputmode="numeric" min="20" max="120" value="' + st.cap + '"></label>' +
+        '<p class="hint">The surahs in your plan are put in order from longest to shortest and dealt out one day at a time. A full pass takes as many days as it needs to stay under this limit, and then the cycle starts again. Surahs are never split across days (only very long ones are cut in two), so days land a little under the limit. At 60 a full pass of all 604 pages takes 13 days.</p></div>' +
+        '<div class="setting"><h3>Start fresh</h3><p class="hint">Clears every tick, missed day and “last reviewed” age in the revision plan, and makes today day 1. Your memorized surahs, lessons, focus marks, 30-28 list and settings stay.</p>' +
+        '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="fresh-start" id="reset-btn">Start fresh today</button></div><p id="reset-msg" class="hint" role="status"></p></div>' +
+        '<div class="setting"><h3>Backup</h3><p class="hint">Your progress is saved to your account when you are signed in. This text is a copy you can keep. To restore, paste a backup over it.</p>' +
+        '<textarea id="backup-text" rows="5" spellcheck="false" aria-label="Backup text">' + esc(json) + '</textarea>' +
+        '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="copy-backup">Copy backup</button><button class="btn ghost" type="button" data-act="restore" id="restore-btn">Restore from this text</button></div><p id="backup-msg" class="hint" role="status"></p></div>' };
+    }
+    return { title: '', html: '' };
+  }
+
+  function renderSheet() {
+    const root = $('#sheet');
+    if (!root) return;
+    if (!ui.sheet) { root.hidden = true; root.innerHTML = ''; return; }
+    const prev = root.querySelector('.sheet-body');
+    const top = prev ? prev.scrollTop : 0;
+    const b = sheetBody();
+    root.innerHTML = '<div class="backdrop" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-head"><h2 id="sheet-title">' + esc(b.title) + '</h2><button class="icon-btn" type="button" data-act="close" aria-label="Close">' + ICON.close + '</button></div><div class="sheet-body">' + b.html + '</div></div>';
+    root.hidden = false;
+    paint(root);
+    const nb = root.querySelector('.sheet-body');
+    if (nb) nb.scrollTop = top;
+    /* a button that was just pressed in an open sheet is redrawn: keep the keyboard inside the sheet */
+    if (prev && !root.contains(document.activeElement)) { const sh = root.querySelector('.sheet'); if (sh) sh.focus({ preventScroll: true }); }
+  }
+  function openSheet(kind) {
+    if (!ui.sheet) ui.opener = document.activeElement;
+    const tt = $('#toast');
+    if (tt) tt.classList.remove('on');
+    ui.sheet = kind;
+    renderSheet();
+    document.body.classList.add('locked');
+    const root = $('#sheet');
+    const first = root.querySelector('select, input, textarea') || root.querySelector('.sheet');
+    if (first) first.focus({ preventScroll: true });
+    if (kind === 'lesson') updateLessonPreview();
+  }
+  function closeSheet() {
+    ui.sheet = null; ui.confirmRestore = false; ui.confirmReset = false; ui.lf = null;
+    renderSheet();
+    document.body.classList.remove('locked');
+    if (ui.opener && ui.opener.focus) { try { ui.opener.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+
+  function readLesson() {
+    const f = $('#lesson-form');
+    return { kind: ui.lf.kind, s: Number(f.s.value), from: Number(f.from.value), to: Number(f.to.value), date: f.date.value };
+  }
+  function lessonInvalid(l) {
+    if (!Number.isInteger(l.s) || l.s < 1 || l.s > 114) return 'Choose a surah.';
+    if (!Number.isInteger(l.from) || !Number.isInteger(l.to) || l.from < S_FROM[l.s] || l.to > S_TO[l.s] || l.from > l.to) return 'Pages must be whole numbers from ' + S_FROM[l.s] + ' to ' + S_TO[l.s] + ' for ' + NAMES[l.s - 1] + ', with From no higher than To.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date)) return 'Choose the date.';
+    if (l.date > today) return 'The date cannot be in the future.';
+    return '';
+  }
+  function updateLessonPreview() {
+    const el = $('#lesson-preview'), err = $('#lesson-err');
+    if (!el || !ui.lf) return;
+    const l = readLesson();
+    err.textContent = '';
+    const bad = lessonInvalid(l);
+    if (bad && !/^\d{4}-\d{2}-\d{2}$/.test(l.date)) { el.textContent = bad; return; }
+    if (bad) { el.textContent = bad; return; }
+    const pages = []; for (let p = l.from; p <= l.to; p++) pages.push(p);
+    const w = weightOf(l.s, pages.length), dn = dayNum(l.date);
+    const set = st.mem[l.s] || new Set();
+    const already = pages.filter(p => set.has(p)).length;
+    let txt = NAMES[l.s - 1] + ' · ' + spanTxt(l.from, l.to) + ' · ' + fmtW(w) + '. ';
+    if (l.kind === 'new') txt += 'Revised daily from ' + shortDate(dateStr(dn + 1)) + ' to ' + shortDate(dateStr(dn + WINDOW)) + ', then it joins regular review.';
+    else txt += 'Revised daily until ' + shortDate(dateStr(dn + 10)) + ', every 2nd day until ' + shortDate(dateStr(dn + 30)) + ', every 4th day until ' + shortDate(dateStr(dn + REDO_END)) + ', then regular review.';
+    if (already) txt += ' ' + plural(already, 'of these page') + ' already memorized; the ' + (l.kind === 'new' ? '10-day' : 'fragile') + ' clock restarts for them.';
+    const after = new Set([...set, ...pages]).size, pc = pageCount(l.s);
+    txt += after >= pc ? ' This completes the surah.' : ' The surah will be at ' + after + '/' + pc + ' pages.';
+    if (st.naf.has(l.s)) txt += ' It is in your 30-28 list, so it will leave the list and join the revision plan.';
+    el.textContent = txt;
+  }
+  function submitLesson() {
+    const err = $('#lesson-err');
+    const l = readLesson();
+    const bad = lessonInvalid(l);
+    if (bad) { err.textContent = bad; return; }
+    snapshot();
+    const n = addLesson(st, l.kind, l.s, l.from, l.to, l.date);
+    ui.sel = today; ui.scrollSel = true; ui.view = 'plan';
+    closeSheet();
+    commit();
+    const have = st.mem[l.s].size, pcs = pageCount(l.s);
+    toast(NAMES[l.s - 1] + (have >= pcs ? ' is now complete.' : ': ' + have + '/' + pcs + ' pages memorized.') + ' Added to your plan.', true);
+  }
+  function openLesson(kind, s) {
+    ui.lf = lessonDefaults(kind, s);
+    openSheet('lesson');
+  }
+  /* the lesson sheet is redrawn when its kind or surah changes, so what was typed is read first */
+  function relesson(patch, focusSel) {
+    const cur = readLesson();
+    ui.lf = Object.assign({ kind: ui.lf.kind, s: cur.s, from: cur.from, to: cur.to, date: cur.date }, patch);
+    if (patch.resetPages) { const d = lessonDefaults(ui.lf.kind, ui.lf.s, ui.lf.date); ui.lf.from = d.from; ui.lf.to = d.to; }
+    renderSheet();
+    updateLessonPreview();
+    const el = focusSel && $('#sheet').querySelector(focusSel);
+    if (el) el.focus({ preventScroll: true });
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el) return;
+    const act = el.dataset.act;
+    if (act === 'tick') {
+      const set = st.done[ui.sel] || new Set();
+      setDone(st, ui.sel, [el.dataset.key], !set.has(el.dataset.key));
+      commit();
+    } else if (act === 'tag') {
+      const s = +el.dataset.s;
+      setTag(st, s, !st.tags.has(s));
+      commit();
+    } else if (act === 'tickall') {
+      const plan = ctx.plan, set = st.done[ui.sel] || new Set(), sec = el.dataset.sec;
+      let units = [];
+      if (sec === 'new') units = plan.newU;
+      else if (sec === 'recent') units = plan.recentU;
+      else if (sec === 'redo') units = plan.redoU;
+      else if (sec === 'fill') units = plan.fillU;
+      else if (sec === 'extra') units = [...set].filter(k => !plan.keys.has(k) && plan.all.has(k)).map(k => plan.all.get(k));
+      const keys = units.map(u => u.key);
+      setDone(st, ui.sel, keys, !keys.every(k => set.has(k)));
+      commit();
+    } else if (act === 'busy') {
+      if (st.busy[ui.sel]) delete st.busy[ui.sel]; else st.busy[ui.sel] = true;
+      commit();
+    } else if (act === 'filter') { ui.filter = el.dataset.f; render(); }
+    else if (act === 'sfilter') { ui.sf = el.dataset.f; render(); }
+    else if (act === 'nfilter') { ui.nf = el.dataset.f; render(); }
+    else if (act === 'view') { ui.view = el.dataset.view; render(); window.scrollTo(0, 0); }
+    else if (act === 'naf-tick') {
+      const s = +el.dataset.s, on = !st.nafDone[s];
+      const finishes = on && nafList(st).every(x => x === s || st.nafDone[x]);
+      if (finishes) snapshot();
+      const round = st.nafRound;
+      const completed = nafTick(st, s, on, today);
+      commit();
+      if (completed) toast('Round ' + (round + 1) + ' complete. The list is ticked clear for round ' + (round + 2) + '.', true);
+    }
+    else if (act === 'open-naf') { ui.sheetS = +el.dataset.s; openSheet('naf'); }
+    else if (act === 'open-nafadd') openSheet('nafadd');
+    else if (act === 'naf-add') {
+      const s = +el.dataset.s;
+      if (!st.naf.has(s)) {
+        const wasPlan = !!(st.mem[s] && st.mem[s].size);
+        snapshot(); nafAdd(st, s); commit();
+        toast(NAMES[s - 1] + ' added to the 30-28 list' + (wasPlan ? ' and taken out of the plan.' : '.'), true);
+      }
+    }
+    else if (act === 'naf-add-plan') {
+      const list = memorizedSurahs(st).filter(s => !st.naf.has(s));
+      if (list.length) { snapshot(); for (const s of list) nafAdd(st, s); commit(); toast(plural(list.length, 'surah') + ' moved from the plan to the 30-28 list.', true); }
+    }
+    else if (act === 'to-naf') {
+      const s = +el.dataset.s;
+      snapshot(); nafAdd(st, s); closeSheet(); commit();
+      toast(NAMES[s - 1] + ' moved to the 30-28 list.', true);
+    }
+    else if (act === 'naf-to-plan') {
+      const s = +el.dataset.s, round = st.nafRound;
+      snapshot(); const completed = nafRemove(st, s, true, today); closeSheet(); commit();
+      toast(NAMES[s - 1] + ' is back in the revision plan.' + (completed ? ' That finished round ' + (round + 1) + '.' : ''), true);
+    }
+    else if (act === 'naf-remove') {
+      const s = +el.dataset.s, round = st.nafRound;
+      snapshot(); const completed = nafRemove(st, s, false, today); closeSheet(); commit();
+      toast(NAMES[s - 1] + ' removed from the 30-28 list.' + (completed ? ' That finished round ' + (round + 1) + '.' : ''), true);
+    }
+    else if (act === 'selday') { ui.sel = el.dataset.date; render(); }
+    else if (act === 'seltoday') { ui.sel = today; ui.scrollSel = true; render(); }
+    else if (act === 'accent') { st.theme.accent = el.dataset.accent; applyTheme(); syncThemeControls(); commit(); }
+    else if (act === 'mode') { st.theme.mode = el.dataset.mode; applyTheme(); syncThemeControls(); commit(); }
+    else if (act === 'open-lesson') openLesson(el.dataset.kind || 'new');
+    else if (act === 'lesson-for') openLesson(el.dataset.kind, +el.dataset.s);
+    else if (act === 'lf-kind') { if (ui.lf && ui.lf.kind !== el.dataset.kind) relesson({ kind: el.dataset.kind, resetPages: true }, '[data-act="lf-kind"][data-kind="' + el.dataset.kind + '"]'); }
+    else if (act === 'open-extra') openSheet('extra');
+    else if (act === 'open-settings') openSheet('settings');
+    else if (act === 'open-surah') { ui.sheetS = +el.dataset.s; openSheet('surah'); }
+    else if (act === 'close') closeSheet();
+    else if (act === 'rev-surah') {
+      const s = +el.dataset.s, rv = todayReview();
+      const keys = rv.byS[s] || [];
+      const on = !(keys.length && keys.every(k => rv.doneSet.has(k)));
+      setDone(st, today, keys, on);
+      commit();
+    } else if (act === 'mem-surah') {
+      const s = +el.dataset.s;
+      if (!st.mem[s] || !st.mem[s].size) { setSurahMemorized(st, s, true); commit(); toast(NAMES[s - 1] + ' added to your memorized surahs.'); }
+    } else if (act === 'surah-page') {
+      const s = +el.dataset.s, was = isFull(st, s);
+      togglePage(st, s, +el.dataset.p);
+      commit();
+      if (!was && isFull(st, s)) toast(NAMES[s - 1] + ' is now complete.');
+    }
+    else if (act === 'surah-all') { setSurahMemorized(st, +el.dataset.s, true); commit(); }
+    else if (act === 'surah-none') {
+      const s = +el.dataset.s;
+      if (st.mem[s]) { snapshot(); setSurahMemorized(st, s, false); commit(); toast(NAMES[s - 1] + ' removed from your memorized surahs.', true); }
+    } else if (act === 'clear-lessons') {
+      const s = +el.dataset.s;
+      snapshot(); clearLessons(st, s); commit();
+      toast(NAMES[s - 1] + ' is back in regular review.', true);
+    } else if (act === 'undo') {
+      if (ui.undoDoc) {
+        try { st = deserialize(ui.undoDoc); } catch (err) { /* keep the current state */ }
+        ui.undoDoc = null;
+        commit();
+        toast('Undone.');
+      }
+    } else if (act === 'fresh-start') {
+      const btn = $('#reset-btn'), msg = $('#reset-msg');
+      if (!ui.confirmReset) {
+        ui.confirmReset = true; btn.textContent = 'Tap again to clear all ticks';
+        msg.textContent = 'This clears every tick and missed day in the revision plan. You can undo it right afterwards.';
+        setTimeout(() => { ui.confirmReset = false; const b2 = $('#reset-btn'), m2 = $('#reset-msg'); if (b2) b2.textContent = 'Start fresh today'; if (m2) m2.textContent = ''; }, 6000);
+        return;
+      }
+      ui.confirmReset = false;
+      snapshot();
+      resetRevision(st, today);
+      ui.sel = today; ui.scrollSel = true; ui.view = 'plan'; ui.filter = 'all';
+      closeSheet(); commit();
+      toast('Fresh start. Today is day 1.', true);
+    } else if (act === 'copy-backup') {
+      const ta = $('#backup-text'), msg = $('#backup-msg');
+      const text = JSON.stringify(serialize(st));
+      const fallback = () => { ta.focus(); ta.select(); msg.textContent = 'Select the text and copy it with your keyboard.'; };
+      try { navigator.clipboard.writeText(text).then(() => { msg.textContent = 'Copied.'; }, fallback); } catch (err) { fallback(); }
+    } else if (act === 'restore') {
+      const ta = $('#backup-text'), msg = $('#backup-msg'), btn = $('#restore-btn');
+      let parsed = null;
+      try { parsed = deserialize(JSON.parse(ta.value)); } catch (err) { msg.textContent = 'That text is not a valid backup. ' + (err.message || ''); ui.confirmRestore = false; btn.textContent = 'Restore from this text'; return; }
+      if (!ui.confirmRestore) {
+        ui.confirmRestore = true; btn.textContent = 'Click again to replace everything';
+        msg.textContent = 'This replaces your current progress with the backup.';
+        setTimeout(() => { ui.confirmRestore = false; const b2 = $('#restore-btn'); if (b2) b2.textContent = 'Restore from this text'; }, 5000);
+        return;
+      }
+      ui.confirmRestore = false;
+      snapshot();
+      st = parsed; ui.sel = today; ui.scrollSel = true;
+      closeSheet(); commit(); toast('Backup restored.', true);
+    }
+  });
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id === 'surah-q') { ui.q = e.target.value; renderSurahList(); return; }
+    if (e.target && e.target.id === 'naf-q') { ui.nq = e.target.value; renderNafList(); return; }
+    if (e.target.closest && e.target.closest('#lesson-form')) updateLessonPreview();
+  });
+  document.addEventListener('change', e => {
+    if (!e.target) return;
+    if (e.target.id === 'cap-input') {
+      const v = Math.min(120, Math.max(20, Math.round(Number(e.target.value) || 60)));
+      e.target.value = v;
+      if (v !== st.cap) { st.cap = v; commit(); }
+    } else if (e.target.id === 'l-surah' && ui.lf) relesson({ s: Number(e.target.value), resetPages: true }, '#l-surah');
+  });
+  document.addEventListener('submit', e => { if (e.target && e.target.id === 'lesson-form') { e.preventDefault(); submitLesson(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) closeSheet(); });
+
+  /* ---------- midnight rollover ---------- */
+  function checkDay() {
+    const t = localToday();
+    if (t !== today) { const was = ui.sel === today; today = t; if (was) ui.sel = today; ui.scrollSel = true; render(); }
+  }
+  setInterval(checkDay, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+
+  try { new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (err) { /* ignore */ }
+  try { const mq = window.matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', applyTheme); else if (mq.addListener) mq.addListener(applyTheme); } catch (err) { /* ignore */ }
+
+  /* ---------- start ---------- */
+  if (st.migrated) saveLocal();
+  setTimeout(finishLoad, 3500);
+  initCloud();
+})();
+
+</script>
+<script>
+/* Installable home-screen app: generates an icon + web manifest at runtime so the
+   file stays self-contained. Harmless inside Claude; used when hosted (e.g. GitHub Pages). */
+(function(){
+  function makeIcon(size){
+    var c=document.createElement('canvas');c.width=c.height=size;var x=c.getContext('2d');
+    var g=x.createLinearGradient(0,0,size,size);g.addColorStop(0,'#1d5c46');g.addColorStop(1,'#123b2d');
+    x.fillStyle=g;x.fillRect(0,0,size,size);
+    var cx=size/2,cy=size/2,R=size*0.33;
+    x.strokeStyle='#8fd9b8';x.lineCap='round';x.lineWidth=size*0.013;
+    x.beginPath();x.arc(cx,cy,R,0,Math.PI*2);x.stroke();
+    x.beginPath();x.arc(cx,cy,R*0.72,0,Math.PI*2);x.stroke();
+    for(var i=0;i<8;i++){var a=i*Math.PI/4;x.beginPath();x.moveTo(cx+Math.cos(a)*R*0.72,cy+Math.sin(a)*R*0.72);x.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);x.stroke();}
+    function star(rO,rI,pts,rot){x.beginPath();for(var i=0;i<pts*2;i++){var r=i%2?rI:rO;var a=rot+i*Math.PI/pts;var px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r;i?x.lineTo(px,py):x.moveTo(px,py);}x.closePath();}
+    star(R*0.54,R*0.22,8,-Math.PI/2);
+    x.fillStyle='#bfe8d3';x.fill();
+    x.fillStyle='#123b2d';x.beginPath();x.arc(cx,cy,R*0.1,0,Math.PI*2);x.fill();
+    return c.toDataURL('image/png');
+  }
+  try{
+    var icon=makeIcon(512);
+    function add(rel,href,sizes){var l=document.createElement('link');l.rel=rel;l.href=href;if(sizes)l.sizes=sizes;document.head.appendChild(l);}
+    add('apple-touch-icon',icon);
+    add('icon',icon,'512x512');
+    var manifest={name:"Qur'an Revision Tracker",short_name:"Hifz",start_url:".",scope:".",display:"standalone",orientation:"portrait",background_color:"#f2f5f0",theme_color:"#1d5c46",icons:[{src:icon,sizes:"512x512",type:"image/png",purpose:"any maskable"}]};
+    var blob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
+    add('manifest',URL.createObjectURL(blob));
+  }catch(e){/* icon is a nicety; app works without it */}
+})();
+</script>
+</body>
+</html>
