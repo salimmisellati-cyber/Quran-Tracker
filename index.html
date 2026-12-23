@@ -196,11 +196,29 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .ck { font-size: 12px; font-weight: 600; color: var(--muted); }
 .cv { font-size: 22px; font-weight: 700; line-height: 1.15; }
 .cs { font-size: 13px; color: var(--muted); }
-.hist { margin-top: 10px; font-size: 14px; }
-.hist summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 6px 0; }
-.hist ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.hist li { display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
-.hist li span:last-child { color: var(--muted); text-align: right; }
+#hist-stats, #hist-chart, #hist-list, #hist-empty { margin-bottom: 14px; }
+.hist-link { margin-top: 10px; padding-left: 0; font-size: 14px; }
+.hseg { display: flex; margin: 4px 0 14px; }
+.hseg button { flex: 1; }
+.hstats { row-gap: 14px; }
+.chart-h { margin: 0 0 10px; font-size: 15px; }
+.hchart { position: relative; height: 190px; margin-top: 4px; }
+.hplot { position: absolute; inset: 22px 0 22px 0; display: flex; align-items: stretch; gap: 6px; border-bottom: 1px solid var(--line); }
+.hb { flex: 1 1 0; max-width: 46px; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; position: relative; }
+.hb i { display: block; background: var(--accent); border-radius: 6px 6px 0 0; min-height: 3px; }
+.hv { text-align: center; font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 2px; background: var(--surface); border-radius: 4px; position: relative; z-index: 2; align-self: center; padding: 0 3px; }
+.hnums { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; display: flex; gap: 6px; }
+.hnums span { flex: 1 1 0; max-width: 46px; min-width: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.avgline { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--amber); pointer-events: none; z-index: 1; }
+.avgline span { position: absolute; right: 0; top: -20px; font-size: 12px; font-weight: 700; color: var(--amber); background: var(--surface); padding: 0 4px; border-radius: 4px; }
+.hlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.hrow { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; border-top: 1px solid var(--line); padding: 10px 0; }
+.hrow:first-child { border-top: 0; padding-top: 0; }
+.hmain { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hname { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hsub { font-size: 13px; color: var(--muted); }
+.hdays { font-weight: 700; text-align: right; white-space: nowrap; }
+.hdel { grid-column: 2; justify-self: end; font-size: 13px; color: var(--clay); padding: 6px 0 0; min-height: 0; }
 .back { display: block; padding-left: 0; margin: -6px 0 4px; }
 .naf-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .naf-juz { margin-bottom: 10px; }
@@ -243,9 +261,6 @@ const STARTS = [1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,29
 const AYAHS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 
 const TOTAL = 604, WINDOW = 10, DEFAULT_CAP = 60, NEVER = -1000000, SEG_MAX = 24;
-/* Re-memorized surahs: daily for 10 days, every 2nd day to day 30, every 4th day to day 60, then regular review. */
-const REDO_END = 60;
-const redoEvery = d => (d <= 0 ? 0 : d <= 10 ? 1 : d <= 30 ? 2 : d <= REDO_END ? 4 : null);
 
 const juzStart = j => (j === 1 ? 1 : 22 + (j - 2) * 20);
 const juzEnd = j => (j === 30 ? 604 : juzStart(j + 1) - 1);
@@ -318,10 +333,8 @@ function parseRanges(str) {
 
 /* ===== state =====
    mem   : surah number -> Set of memorized page numbers
-   les   : surah*1000+page -> 'n' + date (new lesson) or 'r' + date (re-memorized lesson)
-   tags  : Set of surah numbers marked "needs focus"
-   done  : date -> Set of unit keys ticked that day
-   busy  : date -> true                                                                         */
+   les   : surah*1000+page -> 'n' + date it was memorized (or memorized again): revised daily for 10 days
+   done  : date -> Set of unit keys ticked that day                                              */
 const MODES = ['auto', 'light', 'dark'];
 function normalizeTheme(t) {
   const accent = t && typeof t.accent === 'string' && /^[a-z]{3,12}$/.test(t.accent) ? t.accent : 'green';
@@ -335,10 +348,10 @@ function normalizeTheme(t) {
      nafDone  : surah -> date it was ticked this round
      nafRound : rounds completed so far
      nafStart : the day the current round began (its first tick), or ''
-     nafRounds: finished rounds, newest last, each 'first day|last day' (the last 30 are kept)       */
+     kh       : the khatma history (see below)                                                         */
 const NAF_FIRST = 58; /* Al-Mujadilah, where juz 28 starts: the list starts as juz 28, 29 and 30 */
 function blankState(startDate) {
-  return { v: 3, updatedAt: 0, startDate, cap: DEFAULT_CAP, mem: {}, les: {}, tags: new Set(), done: {}, busy: {}, theme: normalizeTheme(null), naf: new Set(), nafDone: {}, nafRound: 0, nafStart: '', nafRounds: [] };
+  return { v: 3, updatedAt: 0, startDate, cap: DEFAULT_CAP, mem: {}, les: {}, done: {}, theme: normalizeTheme(null), naf: new Set(), nafDone: {}, nafRound: 0, nafStart: '', kh: [] };
 }
 function newState(today) {
   const st = blankState(today);
@@ -377,15 +390,13 @@ function serialize(st) {
     cap: st.cap,
     mem,
     lessons,
-    tags: [...st.tags].sort((a, b) => a - b),
     done,
-    busy: Object.keys(st.busy).filter(k => st.busy[k]),
     theme: { accent: st.theme.accent, mode: st.theme.mode },
     naf: [...st.naf].sort((a, b) => a - b),
     nafDone,
     nafRound: st.nafRound,
     nafStart: st.nafStart,
-    nafRounds: st.nafRounds.slice(-30),
+    kh: st.kh.map(r => [r.k, r.a, r.b, r.s, r.g, r.src].join('|')),
   };
 }
 
@@ -408,26 +419,35 @@ function deserializeV2(o) {
     if (!m) throw new Error('Bad lesson entry: ' + l);
     dayNum(m[3]);
     const s = +m[1];
-    for (const p of parseRanges(m[4])) if (st.mem[s] && st.mem[s].has(p)) st.les[s * 1000 + p] = m[2] + m[3];
+    for (const p of parseRanges(m[4])) if (st.mem[s] && st.mem[s].has(p)) st.les[s * 1000 + p] = 'n' + m[3]; /* a re-memorized lesson is a 10-day lesson now */
   }
-  for (const t of o.tags || []) { const s = +t; if (Number.isInteger(s) && s >= 1 && s <= 114) st.tags.add(s); }
   const done = o.done || {};
   for (const d of Object.keys(done)) {
     dayNum(d);
     const set = new Set(String(done[d]).split(',').filter(Boolean).map(k => k.replace(/^(\d+)@\d{4}-\d{2}-\d{2}/, '$1@n').replace(/^(\d+)#\d{4}-\d{2}-\d{2}/, '$1#r')));
     if (set.size) st.done[d] = set;
   }
-  for (const d of o.busy || []) { dayNum(d); st.busy[d] = true; }
   if (o.v === 3) {
     for (const s of o.naf || []) { const n = +s; if (Number.isInteger(n) && n >= 1 && n <= 114 && !(st.mem[n] && st.mem[n].size)) st.naf.add(n); }
     const nd = o.nafDone && typeof o.nafDone === 'object' ? o.nafDone : {};
     for (const k of Object.keys(nd)) { const n = +k; if (st.naf.has(n)) { dayNum(nd[k]); st.nafDone[n] = nd[k]; } }
     st.nafRound = Math.max(0, Math.floor(Number(o.nafRound) || 0));
-    for (const r of o.nafRounds || []) {
-      const [a, b] = String(r).split('|');
-      if (a && b) { dayNum(a); dayNum(b); st.nafRounds.push(a + '|' + b); }
+    if (Array.isArray(o.kh)) {
+      for (const r of o.kh) {
+        const m = /^([np])\|(\d{4}-\d{2}-\d{2})\|(\d{4}-\d{2}-\d{2})\|(\d+)\|(\d+)\|([amxh])$/.exec(String(r));
+        if (!m) continue;
+        dayNum(m[2]); dayNum(m[3]);
+        if (m[2] > m[3]) continue;
+        st.kh.push({ k: m[1], a: m[2], b: m[3], s: +m[4], g: +m[5], src: m[6] });
+      }
+    } else {
+      /* saved before the history page: the finished 30-28 rounds, with no surah or page counts */
+      for (const r of o.nafRounds || []) {
+        const [a, b] = String(r).split('|');
+        if (a && b) { dayNum(a); dayNum(b); if (a <= b) st.kh.push({ k: 'n', a, b, s: 0, g: 0, src: 'a' }); }
+      }
     }
-    st.nafRounds = st.nafRounds.slice(-30);
+    khSort(st);
     if (o.nafStart) { dayNum(o.nafStart); st.nafStart = o.nafStart; }
     nafFixStart(st);
   }
@@ -440,7 +460,6 @@ function upgradeToNawafil(st) {
     st.naf.add(s);
     for (const p of allPages(s)) delete st.les[s * 1000 + p];
     delete st.mem[s];
-    st.tags.delete(s);
   }
   st.migrated = true;
   return st;
@@ -454,7 +473,7 @@ function migrateV1(o) {
   st.updatedAt = Number(o.updatedAt) || 0;
   st.cap = Math.min(200, Math.max(10, Number(o.cap) || DEFAULT_CAP));
   st.theme = normalizeTheme(o.theme);
-  const memP = new Set(parseRanges(o.mem)), tagP = new Set(parseRanges(o.tags));
+  const memP = new Set(parseRanges(o.mem));
   const learned = {};
   for (const r of o.learned || []) {
     const m = /^(\d+)-(\d+)@(\d{4}-\d{2}-\d{2})$/.exec(r);
@@ -466,18 +485,15 @@ function migrateV1(o) {
     const pages = allPages(s).filter(p => memP.has(p));
     if (!pages.length) continue;
     st.mem[s] = new Set(pages);
-    let tagged = false;
-    for (const p of pages) { if (learned[p]) st.les[s * 1000 + p] = 'n' + learned[p]; if (tagP.has(p)) tagged = true; }
-    if (tagged) st.tags.add(s);
+    for (const p of pages) if (learned[p]) st.les[s * 1000 + p] = 'n' + learned[p];
   }
-  for (const d of o.busy || []) { dayNum(d); st.busy[d] = true; }
   const done = o.done || {};
   for (const d of Object.keys(done)) {
     const D = new Set(parseRanges(done[d]));
     if (!D.size) continue;
     const all = collectUnits(st, dayNum(d));
     const keys = new Set();
-    for (const list of [all.newU, all.recentU, all.redoU, all.regU]) for (const u of list) if (u.pages.every(p => D.has(p))) keys.add(u.key);
+    for (const list of [all.newU, all.recentU, all.regU]) for (const u of list) if (u.pages.every(p => D.has(p))) keys.add(u.key);
     if (keys.size) st.done[d] = keys;
   }
   st.migrated = true;
@@ -501,36 +517,84 @@ function setSurahMemorized(st, s, on) {
   if (on) { st.mem[s] = new Set(allPages(s)); st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st); return; }
   for (const p of allPages(s)) delete st.les[s * 1000 + p];
   delete st.mem[s];
-  st.tags.delete(s);
 }
 function togglePage(st, s, p) {
   if (p < S_FROM[s] || p > S_TO[s]) return;
   const set = st.mem[s] || (st.mem[s] = new Set());
-  if (set.has(p)) { set.delete(p); delete st.les[s * 1000 + p]; if (!set.size) { delete st.mem[s]; st.tags.delete(s); } }
+  if (set.has(p)) { set.delete(p); delete st.les[s * 1000 + p]; if (!set.size) delete st.mem[s]; }
   else set.add(p);
 }
-/* kind: 'new' (10-day revision) or 'redo' (re-memorized, fragile plan). Returns the number of pages affected. */
+/* A surah memorized for the first time, or forgotten and memorized again: either way it is revised daily for the next
+   10 days and then joins regular review. `kind` is only kept so that old callers still work. Returns the number of pages. */
 function addLesson(st, kind, s, from, to, date) {
   const set = st.mem[s] || (st.mem[s] = new Set());
   st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st); /* a surah being learned again belongs to the revision plan, not the nawafil list */
   let n = 0;
   for (let p = Math.max(from, S_FROM[s]); p <= Math.min(to, S_TO[s]); p++) {
     set.add(p);
-    st.les[s * 1000 + p] = (kind === 'redo' ? 'r' : 'n') + date;
+    st.les[s * 1000 + p] = 'n' + date;
     n++;
   }
   return n;
 }
 function clearLessons(st, s) { for (const p of allPages(s)) delete st.les[s * 1000 + p]; }
 /* Start fresh: every tick, missed day and "last reviewed" age is cleared and today becomes day 1.
-   What was memorized stays, and so do lessons (their 10-day and fragile clocks keep their real dates),
-   focus marks, the nawafil list with its ticks, and the settings. Busy days that are still ahead stay. */
+   What was memorized stays, and so do lessons (their 10-day clocks keep their real dates), the 30-28 list
+   with its ticks, the khatma history, and the settings. */
 function resetRevision(st, today) {
   st.done = {};
   st.startDate = today;
-  for (const d of Object.keys(st.busy)) if (d < today) delete st.busy[d];
+  for (const r of st.kh) if (r.k === 'p' && r.src === 'a' && r.b >= today) r.src = 'h';   /* a khatma finished today stays in the history */
 }
-function setTag(st, s, on) { if (on) st.tags.add(s); else st.tags.delete(s); }
+
+/* ===== khatma history =====
+   One record for every khatma that was finished, kept for good:
+     k   'n' = a round of the 30-28 list, 'p' = a pass of the revision plan
+     a,b first and last day (both count, so a khatma that began and ended on the same day took 1 day)
+     s,g how many surahs and pages it covered (0 when that was not known)
+     src 'a' = recorded by the app, 'm' = added by hand, 'x' = an app record that was deleted. That one stays as
+         a marker so the same khatma is not found and recorded again: the next one still starts the day after it.
+     'h' = an app record that Start fresh left in the history: it was finished on the day of the reset, so it
+         no longer holds the timer back and today can be day 1. */
+const KH_MAX_SPAN = 400;
+const khKey = r => r.k + '|' + r.a + '|' + r.b;
+const khDays = r => dayNum(r.b) - dayNum(r.a) + 1;
+function khSort(st) { st.kh.sort((x, y) => (x.b < y.b ? -1 : x.b > y.b ? 1 : x.a < y.a ? -1 : x.a > y.a ? 1 : 0)); }
+const khList = (st, k) => st.kh.filter(r => r.k === k && r.src !== 'x');   /* oldest first */
+function khStats(list) {
+  const d = list.map(khDays);
+  if (!d.length) return { n: 0 };
+  const sum = d.reduce((x, y) => x + y, 0);
+  return { n: d.length, fastest: Math.min(...d), slowest: Math.max(...d), avg: Math.round(sum / d.length * 10) / 10, last: d[d.length - 1], prev: d.length > 1 ? d[d.length - 2] : null, days: d };
+}
+function khCommit(st, recs) {
+  let n = 0;
+  for (const r of recs) if (!st.kh.some(x => khKey(x) === khKey(r))) { st.kh.push(r); n++; }
+  khSort(st);
+  return n;
+}
+/* Adds a khatma by hand. Throws an Error with a message for the person when it cannot be added. */
+function khAdd(st, k, a, b, today) {
+  const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+  if (!isDate(a) || !isDate(b)) throw new Error('Choose both dates.');
+  dayNum(a); dayNum(b);
+  if (a > b) throw new Error('The start cannot be after the end.');
+  if (b > today) throw new Error('The end cannot be in the future.');
+  if (dayNum(b) - dayNum(a) + 1 > KH_MAX_SPAN) throw new Error('That is longer than ' + KH_MAX_SPAN + ' days.');
+  const rec = { k, a, b, s: 0, g: 0, src: 'm' };
+  if (st.kh.some(x => khKey(x) === khKey(rec) && x.src !== 'x')) throw new Error('That khatma is already in the list.');
+  st.kh = st.kh.filter(x => khKey(x) !== khKey(rec));
+  st.kh.push(rec); khSort(st);
+  return rec;
+}
+/* Deletes one record by its key. A plan khatma that the app recorded stays as a hidden marker (see above). */
+function khRemove(st, key) {
+  const i = st.kh.findIndex(r => khKey(r) === key && r.src !== 'x');
+  if (i < 0) return false;
+  const r = st.kh[i];
+  if (r.k === 'p' && r.src === 'a') r.src = 'x'; else st.kh.splice(i, 1);
+  return true;
+}
 
 /* ---- nawafil list ---- */
 /* When every surah in the list is ticked the round is over: the ticks clear and the round count goes up. */
@@ -544,8 +608,10 @@ function nafFixStart(st) {
 function nafCheckComplete(st, date) {
   if (st.naf.size > 0 && [...st.naf].every(s => st.nafDone[s])) {
     const end = date || Object.values(st.nafDone).sort().pop();
-    st.nafRounds.push((st.nafStart || end) + '|' + end);
-    st.nafRounds = st.nafRounds.slice(-30);
+    let pages = 0;
+    for (const s of st.naf) pages += pageCount(s);
+    st.kh.push({ k: 'n', a: st.nafStart && st.nafStart <= end ? st.nafStart : end, b: end, s: st.naf.size, g: pages, src: 'a' });
+    khSort(st);
     st.nafDone = {}; st.nafStart = ''; st.nafRound++;
     return true;
   }
@@ -561,7 +627,7 @@ function nafTick(st, s, on, date) {
 function nafAdd(st, s) { /* leaves the revision plan if it was in it */
   st.naf.add(s); delete st.nafDone[s]; nafFixStart(st);
   for (const p of allPages(s)) delete st.les[s * 1000 + p];
-  delete st.mem[s]; st.tags.delete(s);
+  delete st.mem[s];
 }
 function nafRemove(st, s, toPlan, date) {
   st.naf.delete(s); delete st.nafDone[s]; nafFixStart(st);
@@ -577,13 +643,13 @@ function lessonsOf(st, s, dn) {
     const L = st.les[s * 1000 + p];
     if (!L) continue;
     let g = groups.get(L);
-    if (!g) groups.set(L, g = { kind: L[0] === 'r' ? 'redo' : 'new', date: L.slice(1), pages: [] });
+    if (!g) groups.set(L, g = { kind: 'new', date: L.slice(1), pages: [] });
     g.pages.push(p);
   }
   const out = [];
   for (const g of groups.values()) {
     g.day = dn - dayNum(g.date);
-    g.active = g.day >= 0 && (g.kind === 'new' ? g.day <= WINDOW : g.day <= REDO_END);
+    g.active = g.day >= 0 && g.day <= WINDOW;
     if (g.active) out.push(g);
   }
   return out.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
@@ -604,20 +670,20 @@ function makeUnits(s, pages, baseKey, extra) {
 }
 
 function collectUnits(st, dn) {
-  const newU = [], recentU = [], redoU = [], regU = [];
+  const newU = [], recentU = [], regU = [];
   const dcache = {};
   const dnOf = d => (dcache[d] !== undefined ? dcache[d] : (dcache[d] = dayNum(d)));
   for (let s = 1; s <= 114; s++) {
     const set = st.mem[s];
     if (!set || !set.size) continue;
     const pages = [...set].sort((a, b) => a - b);
-    const reg = [], np = [], rp = [];
+    const reg = [], np = [];
     for (const p of pages) {
       const L = st.les[s * 1000 + p];
       if (!L) { reg.push(p); continue; }
       const date = L.slice(1), diff = dn - dnOf(date);
       if (diff < 0) continue;
-      if (L[0] === 'n' ? diff <= WINDOW : diff <= REDO_END) (L[0] === 'n' ? np : rp).push({ p, diff, date });
+      if (diff <= WINDOW) np.push({ p, diff, date });
       else reg.push(p);
     }
     /* All of a surah's new-lesson pages share one row, however many days they were learned over. */
@@ -633,17 +699,16 @@ function collectUnits(st, dn) {
       const us = lesson(np, s + '@n', d => ({ kind: d === 0 ? 'new' : 'recent', of: WINDOW }));
       for (const u of us) (u.kind === 'new' ? newU : recentU).push(u);
     }
-    if (rp.length) for (const u of lesson(rp, s + '#r', d => ({ kind: 'redo', of: REDO_END, every: redoEvery(d) }))) redoU.push(u);
     if (reg.length) for (const u of makeUnits(s, reg, '' + s, { kind: 'fill', memN })) regU.push(u);
   }
-  return { newU, recentU, redoU, regU };
+  return { newU, recentU, regU };
 }
 
 const unitLastIn = (last, u) => { let m = Infinity; for (const p of u.pages) { const v = last[u.s * 1000 + p]; if (v < m) m = v; } return m; };
 const byOrder = (x, y) => (x.s - y.s) || (x.seg - y.seg) || (x.a - y.a);
 
 /* ===== the schedule =====
-   One day = new lessons + the previous 10 days' lessons + re-memorized surahs that are due + regular review,
+   One day = the 10-day memorization (lessons from today and the previous 10 days) + regular review,
    with the total kept at or under st.cap pages.
 
    Regular review is dealt out over a cycle of days:
@@ -668,18 +733,10 @@ function cycleLength(pool, totalW, cap) {
   return n0;
 }
 function planForDay(st, dn, last) {
-  const { newU, recentU, redoU, regU } = collectUnits(st, dn);
+  const { newU, recentU, regU } = collectUnits(st, dn);
   newU.sort(byOrder);
   recentU.sort((x, y) => (y.dayMax - x.dayMax) || byOrder(x, y));
-  const redoDue = [], redoRest = [];
-  redoU.sort((x, y) => (y.dayMax - x.dayMax) || byOrder(x, y));
-  for (const u of redoU) {
-    u.last = unitLastIn(last, u);
-    u.age = u.last === NEVER ? null : dn - u.last;
-    u.due = u.every === 0 || u.age === null || u.age >= u.every;
-    (u.due ? redoDue : redoRest).push(u);
-  }
-  const must = [...newU, ...recentU, ...redoDue];
+  const must = [...newU, ...recentU];
   let mustW = 0;
   for (const u of must) mustW += u.w;
 
@@ -715,11 +772,11 @@ function planForDay(st, dn, last) {
   for (const u of fillU) fillW += u.w;
 
   const all = new Map();
-  for (const list of [newU, recentU, redoU, regU]) for (const u of list) all.set(u.key, u);
+  for (const list of [newU, recentU, regU]) for (const u of list) all.set(u.key, u);
   const keys = new Set([...must, ...fillU].map(u => u.key));
   const mustKeys = new Set(must.map(u => u.key));
   return {
-    date: dateStr(dn), dn, newU, recentU, redoU: redoDue, redoRest, fillU,
+    date: dateStr(dn), dn, newU, recentU, fillU,
     mustW, fillW, total: mustW + fillW, over: mustW > st.cap + 1e-9,
     mustCount: must.length, fillCount: fillU.length, poolW, keys, mustKeys, all, cycleN, cycleDay: slotToday + 1,
   };
@@ -737,7 +794,10 @@ function buildSchedule(st, today, ahead, snapFor) {
   /* The khatma of the revision plan: one pass is over when every page in the plan has been ticked at least once.
      The first pass begins on day 1 and each next one the day after the last finished. Only real ticks count. */
   const seen = new Set(), passes = [];
-  let passStart = sN, passPlan = null;
+  /* a pass that is already in the history is over: the next one begins the day after it */
+  let floor = sN;
+  for (const r of st.kh) if (r.k === 'p' && (r.src === 'a' || r.src === 'x')) floor = Math.max(floor, dayNum(r.b) + 1);
+  let passStart = floor, passPlan = null;
   for (let dn = sN; dn <= tN + ahead; dn++) {
     const ds = dateStr(dn);
     if (want.has(ds)) snaps[ds] = last.slice();
@@ -750,11 +810,18 @@ function buildSchedule(st, today, ahead, snapFor) {
       if (u) for (const p of u.pages) last[u.s * 1000 + p] = dn;
     }
     if (dn <= tN) {
-      for (const k of st.done[ds] || []) { const u = plan.all.get(k); if (u) for (const p of u.pages) seen.add(u.s * 1000 + p); }
       passPlan = plan;
-      let all = plan.all.size > 0;
-      for (const u of plan.all.values()) { for (const p of u.pages) if (!seen.has(u.s * 1000 + p)) { all = false; break; } if (!all) break; }
-      if (all) { passes.push(dateStr(passStart) + '|' + ds); passStart = dn + 1; seen.clear(); }
+      if (dn >= passStart) {
+        for (const k of st.done[ds] || []) { const u = plan.all.get(k); if (u) for (const p of u.pages) seen.add(u.s * 1000 + p); }
+        let all = plan.all.size > 0;
+        for (const u of plan.all.values()) { for (const p of u.pages) if (!seen.has(u.s * 1000 + p)) { all = false; break; } if (!all) break; }
+        if (all) {
+          const ss = new Set(), pg = new Set();
+          for (const u of plan.all.values()) { ss.add(u.s); for (const p of u.pages) pg.add(u.s * 1000 + p); }
+          passes.push({ k: 'p', a: dateStr(passStart), b: ds, s: ss.size, g: pg.size, src: 'a' });
+          passStart = dn + 1; seen.clear();
+        }
+      }
     }
   }
   /* how far the pass in progress has got, by surah */
@@ -764,13 +831,13 @@ function buildSchedule(st, today, ahead, snapFor) {
     for (const u of passPlan.all.values()) { all.add(u.s); for (const p of u.pages) if (!seen.has(u.s * 1000 + p)) left.add(u.s); }
     sTotal = all.size; sDone = all.size - left.size;
   }
-  const pass = { start: dateStr(passStart), day: tN - passStart + 1, surahsTotal: sTotal, surahsDone: sDone, done: passes.slice(-30) };
+  const pass = { start: dateStr(passStart), day: tN - passStart + 1, surahsTotal: sTotal, surahsDone: sDone, fresh: passes };
   const first = Array.isArray(snapFor) ? snapFor[0] : snapFor;
   return { plans, snaps, snap: first ? snaps[first] || null : null, first: dateStr(sN), last, pass };
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { NAMES, STARTS, AYAHS, TOTAL, WINDOW, REDO_END, SEG_MAX, NEVER, S_FROM, S_TO, S_W, redoEvery, pageCount, allPages, weightOf, surahJuz, surahJuzSpan, juzStart, juzEnd, juzOf, dayNum, dateStr, runsOf, rangesStr, parseRanges, normalizeTheme, blankState, newState, memCount, memorizedSurahs, isFull, memWeight, serialize, deserialize, setDone, setSurahMemorized, togglePage, addLesson, clearLessons, resetRevision, setTag, NAF_FIRST, nafFixStart, nafCheckComplete, nafTick, nafAdd, nafRemove, nafList, lessonsOf, makeUnits, collectUnits, unitLastIn, planForDay, buildSchedule };
+  module.exports = { NAMES, STARTS, AYAHS, TOTAL, WINDOW, SEG_MAX, NEVER, S_FROM, S_TO, S_W, pageCount, allPages, weightOf, surahJuz, surahJuzSpan, juzStart, juzEnd, juzOf, dayNum, dateStr, runsOf, rangesStr, parseRanges, normalizeTheme, blankState, newState, memCount, memorizedSurahs, isFull, memWeight, serialize, deserialize, setDone, setSurahMemorized, togglePage, addLesson, clearLessons, resetRevision, KH_MAX_SPAN, khKey, khDays, khList, khStats, khCommit, khAdd, khRemove, NAF_FIRST, nafFixStart, nafCheckComplete, nafTick, nafAdd, nafRemove, nafList, lessonsOf, makeUnits, collectUnits, unitLastIn, planForDay, buildSchedule };
 }
 
 /* ===== screen ===== */
@@ -817,7 +884,7 @@ if (typeof module !== 'undefined') {
   };
   let st = loadLocal() || newState(today);
   let loaded = false;
-  const ui = { view: 'plan', sel: today, filter: 'all', sf: memorizedSurahs(st).length ? 'mem' : 'all', q: '', nf: 'all', nq: '', sheet: null, sheetS: 0, lf: null, open: new Set([]), sync: 'connecting', scrollSel: true, confirmRestore: false, undoDoc: null };
+  const ui = { settle: true, hk: 'p', view: 'plan', sel: today, filter: 'all', sf: memorizedSurahs(st).length ? 'mem' : 'all', q: '', nf: 'all', nq: '', sheet: null, sheetS: 0, lf: null, open: new Set([]), sync: 'connecting', scrollSel: true, confirmRestore: false, undoDoc: null };
   let ctx = null;
 
   /* ---------- colour themes: every colour in the page is a token set here ---------- */
@@ -886,8 +953,13 @@ if (typeof module !== 'undefined') {
     else if (ui.undoDoc) { ui.undoDoc = null; const ub = document.querySelector('#toast .toast-btn'); if (ub) ub.remove(); }
     saveLocal();
     queueCloud();
+    ui.settle = 'loud';
     render();
     if (sheetIsLive()) renderSheet();
+    if (ui.settled) {
+      const r = ui.settled; ui.settled = null;
+      toast('Khatma ' + khList(st, 'p').length + ' complete in ' + daysTxt(khDays(r)) + '. The next one starts tomorrow.', true);
+    }
   }
   /* before anything that removes progress: remember the state so the toast can offer Undo */
   function snapshot() { ui.undoDoc = serialize(st); ui.keepUndo = true; }
@@ -949,18 +1021,15 @@ if (typeof module !== 'undefined') {
   }
 
   /* ---------- plan rows ---------- */
-  const everyTxt = n => (n === 1 ? 'daily' : n === 2 ? 'every 2nd day' : 'every 4th day');
   function lessonNote(u) {
     if (u.kind === 'new') return 'Learned today' + (u.dayMax > 0 ? ' · older pages on day ' + u.dayMax : '');
     if (u.kind === 'recent') return 'Day ' + u.day + (u.dayMax > u.day ? '–' + u.dayMax : '') + ' of ' + u.of;
-    if (u.kind === 'redo') return u.day === 0 ? 'Re-memorized today' + (u.dayMax > 0 ? ' · older pages on day ' + u.dayMax : '') : 'Re-memorized · day ' + u.day + (u.dayMax > u.day ? '–' + u.dayMax : '') + ' of ' + u.of + ' · ' + everyTxt(u.every);
     return '';
   }
   const ageTxt = age => (age === null || age === undefined ? 'Not reviewed yet' : age <= 0 ? 'Reviewed today' : age === 1 ? 'Last reviewed yesterday' : 'Last reviewed ' + age + ' days ago');
 
   function rowHtml(u, date, doneSet, plan) {
     const done = doneSet.has(u.key);
-    const focus = st.tags.has(u.s);
     const missed = date < today && !done && u.kind !== 'extra';
     let note = lessonNote(u), late = false;
     if (u.kind === 'extra') note = (lessonNote(u.base) ? lessonNote(u.base) + ' · ' : '') + ageTxt(u.age);
@@ -971,44 +1040,37 @@ if (typeof module !== 'undefined') {
     const part = u.seg ? ' · part ' + u.seg + ' of ' + u.segOf : '';
     const pc = pageCount(u.s);
     const prog = u.memN < pc ? '<span class="prog">' + u.memN + '/' + pc + ' pages memorized</span>' : '';
-    return '<div class="item' + (focus ? ' focus' : '') + (missed ? ' missed' : '') + (u.kind === 'redo' || (u.base && u.base.kind === 'redo') ? ' redo' : '') + '">' +
+    return '<div class="item' + (missed ? ' missed' : '') + '">' +
       '<button class="row" type="button" role="checkbox" aria-checked="' + done + '" data-act="tick" data-key="' + esc(u.key) + '">' +
       '<span class="box" aria-hidden="true">' + (done ? ICON.check : '') + '</span>' +
       '<span class="body"><span class="names">' + esc(u.name) + part + '</span>' +
       '<span class="meta">' + rangeTxt(u.pages) + ' · ' + fmtW(u.w) + ' · <span class="note' + (late ? ' late' : '') + '">' + note + '</span>' +
-      (missed ? ' · <span class="note late">Missed</span>' : '') + '</span>' + prog + '</span></button>' +
-      '<button class="flag" type="button" data-act="tag" data-s="' + u.s + '" aria-pressed="' + focus + '" aria-label="' + (focus ? 'Remove the needs-focus mark from ' : 'Mark as needs focus: ') + esc(u.name) + '" title="NEEDS FOCUS">' + ICON.flag + '</button></div>';
+      (missed ? ' · <span class="note late">Missed</span>' : '') + '</span>' + prog + '</span></button></div>';
   }
 
-  function filterUnits(units) {
-    if (ui.filter === 'all') return units;
-    return units.filter(u => (ui.filter === 'focus') === st.tags.has(u.s));
-  }
   const sumW = units => units.reduce((k, u) => k + u.w, 0);
 
-  function sectionHtml(key, title, pill, pillCls, hint, units, date, doneSet, plan) {
+  function sectionHtml(key, title, hint, units, date, doneSet, plan) {
     if (!units.length) return '';
-    const shown = filterUnits(units);
     const all = units.every(u => doneSet.has(u.key));
-    return '<section class="sec" aria-labelledby="h-' + key + '"><div class="sec-h"><div class="sec-t"><h3 id="h-' + key + '">' + title + '</h3><span class="pill ' + pillCls + '">' + pill + '</span><span class="muted">' + plural(units.length, 'surah') + ' · ' + fmtW(sumW(units)) + '</span></div>' +
+    return '<section class="sec" aria-labelledby="h-' + key + '"><div class="sec-h"><div class="sec-t"><h3 id="h-' + key + '">' + title + '</h3><span class="muted">' + plural(units.length, 'surah') + ' · ' + fmtW(sumW(units)) + '</span></div>' +
       '<button class="link" type="button" data-act="tickall" data-sec="' + key + '">' + (all ? 'Clear all' : 'Tick all') + '</button></div>' +
       (hint ? '<p class="hint">' + hint + '</p>' : '') +
-      '<div class="list">' + (shown.length ? shown.map(u => rowHtml(u, date, doneSet, plan)).join('') : '<p class="empty">Nothing here for this filter.</p>') + '</div></section>';
+      '<div class="list">' + units.map(u => rowHtml(u, date, doneSet, plan)).join('') + '</div></section>';
   }
 
   /* ---------- the plan page ---------- */
   function planHtml(sched) {
     const plans = sched.plans, plan = ctx.plan, date = ui.sel;
     const doneSet = st.done[date] || new Set();
-    const busy = !!st.busy[date];
     const isPast = date < today, isFuture = date > today;
 
-    let reviewedW = 0, mustDoneW = 0, fillDoneW = 0;
+    let reviewedW = 0, memDoneW = 0, revDoneW = 0;
     for (const k of doneSet) {
       const u = plan.all.get(k);
       if (!u) continue;
       reviewedW += u.w;
-      if (plan.mustKeys.has(k)) mustDoneW += u.w; else if (plan.keys.has(k)) fillDoneW += u.w;
+      if (plan.mustKeys.has(k)) memDoneW += u.w; else if (plan.keys.has(k)) revDoneW += u.w;
     }
     const extras = [...doneSet].filter(k => !plan.keys.has(k) && plan.all.has(k)).map(k => plan.all.get(k)).sort((a, b) => (a.s - b.s) || (a.seg - b.seg) || (a.a - b.a));
     const pct = plan.total ? Math.min(100, Math.round(reviewedW / plan.total * 100)) : 0;
@@ -1031,18 +1093,12 @@ if (typeof module !== 'undefined') {
     if (!memorizedSurahs(st).length) {
       body = '<div class="card empty-card"><h3>Nothing in the revision plan</h3><p>Add the surahs you are still revising. The plan builds itself from that. Surahs in your 30-28 list are not part of it.</p><button class="btn" type="button" data-act="view" data-view="manage">Manage plan surahs</button></div>';
     } else {
-      if (plan.over) body += '<div class="note-card warn" role="note">New lessons, 10-day revision and re-memorized surahs add up to ' + fmtW(plan.mustW) + ', over your ' + st.cap + '-page limit. Regular review is paused until some of them clear.</div>';
-      body += sectionHtml('new', 'New lesson', 'Must do', 'must', '', plan.newU, date, doneSet, plan);
-      body += sectionHtml('recent', '10-day revision', 'Must do', 'must', 'Everything you learned in the last 10 days, once a day.', plan.recentU, date, doneSet, plan);
-      body += sectionHtml('redo', 'Re-memorized', 'Must do', 'must', 'Surahs you forgot and learned again stay fragile longer: daily for 10 days, then every 2nd day to day 30, then every 4th day to day 60.', plan.redoU, date, doneSet, plan);
-      if (busy) {
-        body += '<div class="note-card" role="note"><strong>Busy day is on.</strong> ' + (plan.mustCount ? 'Only the must-do surahs are shown. ' : 'Nothing is required today. ') + (plan.fillCount ? fmtW(plan.fillW) + ' of regular review can wait and will lead the next day’s list.' : '') + '</div>';
-      } else {
-        body += sectionHtml('fill', 'Regular review', 'Can wait', 'wait', 'Day ' + plan.cycleDay + ' of ' + plan.cycleN + '. The surahs are dealt out one day at a time, longest first, and then the cycle starts again.' + (plan.fillU.some(u => u.carried) ? ' Carried over means it missed its day or did not fit.' : ''), plan.fillU, date, doneSet, plan);
-      }
+      if (plan.over) body += '<div class="note-card warn" role="note">Your 10-day memorization adds up to ' + fmtW(plan.mustW) + ', over your ' + st.cap + '-page limit. Revision is paused until some of it clears.</div>';
+      body += sectionHtml('mem', '10-day memorization', 'Everything you memorized, or memorized again, in the last 10 days, once a day.', [...plan.newU, ...plan.recentU], date, doneSet, plan);
+      body += sectionHtml('fill', 'Revision', 'Day ' + plan.cycleDay + ' of ' + plan.cycleN + '. The surahs are dealt out one day at a time, longest first, and then the cycle starts again.' + (plan.fillU.some(u => u.carried) ? ' Carried over means it missed its day or did not fit.' : ''), plan.fillU, date, doneSet, plan);
       if (extras.length) {
         const ex = extras.map(u => Object.assign({}, u, { kind: 'extra', age: 0, base: u }));
-        body += sectionHtml('extra', 'Also reviewed', 'Your pick', 'pick', 'Ticked but not in the plan. They still count toward the day.', ex, date, doneSet, plan);
+        body += sectionHtml('extra', 'Also reviewed', 'Ticked but not in the plan. They still count toward the day.', ex, date, doneSet, plan);
       }
       if (!plan.total && !extras.length) body += '<div class="note-card">Nothing is due on this day.</div>';
     }
@@ -1056,10 +1112,8 @@ if (typeof module !== 'undefined') {
       (dayNote ? '<p class="hint">' + dayNote + '</p>' : '') +
       '<div class="meter" role="group" aria-label="Progress for this day"><div class="meter-top"><span class="big">' + Math.round(reviewedW) + '</span><span class="of">of ' + numW(plan.total) + ' pages planned</span></div>' +
       '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + Math.round(plan.total) + '" aria-valuenow="' + Math.min(Math.round(reviewedW), Math.round(plan.total)) + '"><i data-w="' + pct + '"></i></div>' +
-      '<div class="splits">' + (plan.mustCount ? '<span class="pill must">Must do ' + Math.round(mustDoneW) + '/' + Math.round(plan.mustW) + '</span>' : '') + (plan.fillCount ? '<span class="pill wait">Can wait ' + Math.round(fillDoneW) + '/' + Math.round(plan.fillW) + '</span>' : '') +
+      '<div class="splits">' + (plan.mustCount ? '<span class="pill must">Memorization ' + Math.round(memDoneW) + '/' + Math.round(plan.mustW) + '</span>' : '') + (plan.fillCount ? '<span class="pill wait">Revision ' + Math.round(revDoneW) + '/' + Math.round(plan.fillW) + '</span>' : '') +
       (over ? '<span class="pill warn">Over your ' + st.cap + '-page limit</span>' : '') + '</div></div>' +
-      '<div class="controls"><button class="switch" type="button" role="switch" aria-checked="' + busy + '" data-act="busy"><span class="knob"></span><span>Busy day</span></button>' +
-      '<div class="seg" role="group" aria-label="Show"><button type="button" data-act="filter" data-f="all" aria-pressed="' + (ui.filter === 'all') + '">All</button><button type="button" data-act="filter" data-f="solid" aria-pressed="' + (ui.filter === 'solid') + '">Solid</button><button type="button" data-act="filter" data-f="focus" aria-pressed="' + (ui.filter === 'focus') + '">Needs focus</button></div></div>' +
       '</div>' +
       (date === today ? passCardHtml(sched.pass) : '') +
       body +
@@ -1082,7 +1136,7 @@ if (typeof module !== 'undefined') {
   function surahInfo(s, rv, snap, tdn) {
     const set = st.mem[s];
     const n = set ? set.size : 0, full = n === pageCount(s);
-    const info = { n, full, lessons: n ? lessonsOf(st, s, tdn) : [], age: undefined, inPlan: 0, nextRedo: null, rev: reviewOf(rv, s) };
+    const info = { n, full, lessons: n ? lessonsOf(st, s, tdn) : [], age: undefined, inPlan: 0, rev: reviewOf(rv, s) };
     const todayPlan = rv.plan;
     if (n && snap) {
       let m = Infinity;
@@ -1090,8 +1144,7 @@ if (typeof module !== 'undefined') {
       info.age = m === NEVER ? null : tdn - m;
     }
     if (n && todayPlan) {
-      for (const u of [...todayPlan.newU, ...todayPlan.recentU, ...todayPlan.redoU, ...todayPlan.fillU]) if (u.s === s) info.inPlan++;
-      for (const u of todayPlan.redoRest) if (u.s === s && (info.nextRedo === null || u.every - u.age < info.nextRedo)) info.nextRedo = u.every - u.age;
+      for (const u of [...todayPlan.newU, ...todayPlan.recentU, ...todayPlan.fillU]) if (u.s === s) info.inPlan++;
     }
     return info;
   }
@@ -1114,11 +1167,8 @@ if (typeof module !== 'undefined') {
     else if (info.age !== undefined) chips.push('<span class="chip c-age">' + ageTxt(info.age) + '</span>');
     if (!info.full) chips.push('<span class="chip c-part">Memorizing · ' + info.n + '/' + pageCount(s) + ' pages</span>');
     const span = (list, of) => { const lo = Math.min(...list.map(l => l.day)), hi = Math.max(...list.map(l => l.day)); return 'day ' + (lo === hi ? lo : lo + '–' + hi) + ' of ' + of; };
-    const nl = info.lessons.filter(l => l.kind === 'new'), rl = info.lessons.filter(l => l.kind === 'redo');
+    const nl = info.lessons;
     if (nl.length) chips.push('<span class="chip c-new">' + (nl.every(l => l.day === 0) ? 'New · learned today' : 'New · ' + span(nl, WINDOW)) + '</span>');
-    if (rl.length) chips.push('<span class="chip c-frag">Fragile · ' + span(rl, REDO_END) + (rl.some(l => l.day === 0) ? ' · due today' : '') + '</span>');
-    if (info.nextRedo !== null && rl.length) chips.push('<span class="chip c-age">Next fragile review ' + (info.nextRedo <= 1 ? 'tomorrow' : 'in ' + info.nextRedo + ' days') + '</span>');
-    if (st.tags.has(s)) chips.push('<span class="chip c-focus">Needs focus</span>');
     return '<div class="item"><button class="row" type="button" role="checkbox" aria-checked="' + state + '" aria-label="Reviewed today: ' + name + '" data-act="rev-surah" data-s="' + s + '">' +
       '<span class="box" aria-hidden="true">' + (state === 'true' ? ICON.check : state === 'mixed' ? ICON.dash : '') + '</span>' +
       head + (chips.length ? '<span class="chips">' + chips.join('') + '</span>' : '') + '</span></button>' + more + '</div>';
@@ -1151,17 +1201,17 @@ if (typeof module !== 'undefined') {
     let nafW = 0;
     for (const s of st.naf) nafW += S_W[s];
     const pct = Math.min(100, Math.round(mw / Math.max(1, TOTAL - nafW) * 100));
-    let nNew = 0, nRedo = 0;
+    let nNew = 0;
     const tdn = dayNum(today);
-    for (const s of ms) { const ls = lessonsOf(st, s, tdn); if (ls.some(l => l.kind === 'new')) nNew++; if (ls.some(l => l.kind === 'redo')) nRedo++; }
+    for (const s of ms) if (lessonsOf(st, s, tdn).length) nNew++;
     const rv = todayReview();
     let revN = 0;
     for (const s of ms) if (reviewOf(rv, s).all) revN++;
     return '<button class="link back" type="button" data-act="view" data-view="plan">‹ Back to plan</button>' +
       '<div class="card dayview"><div class="meter"><div class="meter-top"><span class="big">' + ms.length + '</span><span class="of">of ' + (114 - st.naf.size) + ' plan surahs memorized · ' + numW(mw) + ' pages</span></div>' +
       '<div class="bar" role="progressbar" aria-label="Share of the Quran memorized" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div>' +
-      '<div class="splits"><span class="pill must">Reviewed today ' + revN + ' of ' + ms.length + '</span><span class="pill wait">' + plural(fullN, 'whole surah') + '</span>' + (partN ? '<span class="pill wait">' + partN + ' in progress</span>' : '') + (nNew ? '<span class="pill pick">' + nNew + ' in 10-day revision</span>' : '') + (nRedo ? '<span class="pill warn">' + nRedo + ' fragile</span>' : '') + '</div></div>' +
-      '<p class="hint">The surahs in your daily revision plan. A tick here is a tick in the plan, and the other way round. Tap + to add a surah. Open the arrow for one you just learned, or forgot and learned again.</p>' +
+      '<div class="splits"><span class="pill must">Reviewed today ' + revN + ' of ' + ms.length + '</span><span class="pill wait">' + plural(fullN, 'whole surah') + '</span>' + (partN ? '<span class="pill wait">' + partN + ' in progress</span>' : '') + (nNew ? '<span class="pill pick">' + nNew + ' in 10-day memorization</span>' : '') + '</div></div>' +
+      '<p class="hint">The surahs in your daily revision plan. A tick here is a tick in the plan, and the other way round. Tap + to add a surah. Open the arrow for one you just memorized, or forgot and memorized again.</p>' +
       '<div class="controls"><input id="surah-q" type="search" inputmode="search" placeholder="Search surahs" aria-label="Search surahs" autocomplete="off" value="' + esc(ui.q) + '">' +
       '<div class="seg sm" role="group" aria-label="Show">' + [['mem', 'Memorized'], ['todo', 'To review'], ['all', 'All'], ['not', 'Not yet']].map(f => '<button type="button" data-act="sfilter" data-f="' + f[0] + '" aria-pressed="' + (ui.sf === f[0]) + '">' + f[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="list" id="surah-list">' + surahListHtml() + '</div>' +
@@ -1171,28 +1221,87 @@ if (typeof module !== 'undefined') {
   /* ---------- khatma clocks ---------- */
   const spanDays = (a, b) => dayNum(b) - dayNum(a) + 1;     /* both ends count */
   const daysTxt = n => plural(n, 'day');
-  function clockHtml(label, running, sub, lastLabel, last, history, hLabel) {
+  const rangeOf = r => (r.a === r.b ? shortDate(r.a) : shortDate(r.a) + ' to ' + shortDate(r.b));
+  function clockHtml(label, running, sub, lastLabel, last, kind) {
+    const n = khList(st, kind).length;
     return '<div class="clock" role="group" aria-label="' + label + '"><div class="clock-h">' + label + '</div><div class="clock-r">' +
       '<div><span class="ck">' + running[0] + '</span><span class="cv">' + running[1] + '</span><span class="cs">' + sub + '</span></div>' +
-      '<div><span class="ck">' + lastLabel + '</span><span class="cv">' + (last ? daysTxt(spanDays(last[0], last[1])) : '–') + '</span><span class="cs">' + (last ? (last[0] === last[1] ? shortDate(last[0]) : shortDate(last[0]) + ' to ' + shortDate(last[1])) : 'None finished yet') + '</span></div></div>' +
-      (history.length > 1 ? '<details class="hist"><summary>All ' + hLabel + ' (' + history.length + ')</summary><ul>' + history.slice().reverse().map((r, i) => '<li><span>' + hLabel.replace(/s$/, '') + ' ' + (history.length - i) + '</span><span>' + daysTxt(spanDays(r[0], r[1])) + ' · ' + (r[0] === r[1] ? shortDate(r[0]) : shortDate(r[0]) + ' to ' + shortDate(r[1])) + '</span></li>').join('') + '</ul></details>' : '') + '</div>';
+      '<div><span class="ck">' + lastLabel + '</span><span class="cv">' + (last ? daysTxt(khDays(last)) : '–') + '</span><span class="cs">' + (last ? rangeOf(last) : 'None finished yet') + '</span></div></div>' +
+      '<button class="link hist-link" type="button" data-act="open-hist" data-k="' + kind + '">History' + (n ? ' (' + n + ')' : '') + ' ›</button></div>';
   }
-  const splitRounds = list => list.map(r => r.split('|'));
   function nafClockHtml() {
-    const rounds = splitRounds(st.nafRounds), last = rounds.length ? rounds[rounds.length - 1] : null;
+    const list = khList(st, 'n'), last = list.length ? list[list.length - 1] : null;
     const running = st.nafStart ? ['This round', 'Day ' + spanDays(st.nafStart, today)] : ['This round', 'Not started'];
     const sub = st.nafStart ? 'Since ' + shortDate(st.nafStart) : 'Starts with your first tick';
-    return clockHtml('Khatma timer · 30-28', running, sub, 'Last round', last, rounds, 'rounds').replace(/^<div class="clock"/, '<div class="clock" id="naf-clock"');
+    return clockHtml('Khatma timer · 30-28', running, sub, 'Last round', last, 'n').replace(/^<div class="clock"/, '<div class="clock" id="naf-clock"');
   }
   function passCardHtml(pass) {
     if (!memorizedSurahs(st).length || !pass) return '';
-    const done = splitRounds(pass.done), last = done.length ? done[done.length - 1] : null;
+    const list = khList(st, 'p'), last = list.length ? list[list.length - 1] : null;
     const fresh = pass.day <= 0;
     const running = fresh ? ['This khatma', 'Finished'] : ['This khatma', 'Day ' + pass.day];
     const sub = fresh ? 'The next one starts tomorrow' : 'Since ' + shortDate(pass.start) + ' · ' + pass.surahsDone + ' of ' + pass.surahsTotal + ' surahs';
     const pct = fresh || !pass.surahsTotal ? 100 : Math.round(pass.surahsDone / pass.surahsTotal * 100);
-    return '<div class="card khatma" id="pass-clock">' + clockHtml('Khatma timer · revision plan', running, sub, 'Last khatma', last, done, 'khatmas') +
+    return '<div class="card khatma" id="pass-clock">' + clockHtml('Khatma timer · revision plan', running, sub, 'Last khatma', last, 'p') +
       '<div class="bar" role="progressbar" aria-label="Surahs reviewed this khatma" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i data-w="' + pct + '"></i></div></div>';
+  }
+
+  /* ---------- the history page ---------- */
+  function histHtml() {
+    const k = ui.hk, list = khList(st, k), x = khStats(list), word = k === 'n' ? 'round' : 'khatma';
+    let h = '<button class="link back" type="button" data-act="view" data-view="' + (k === 'n' ? 'naf' : 'plan') + '">‹ Back</button>' +
+      '<div class="seg hseg" role="group" aria-label="History of">' +
+      '<button type="button" data-act="hkind" data-k="n" aria-pressed="' + (k === 'n') + '">30-28 rounds</button>' +
+      '<button type="button" data-act="hkind" data-k="p" aria-pressed="' + (k === 'p') + '">Revision plan</button></div>';
+    if (!x.n) {
+      h += '<div class="card empty-card" id="hist-empty"><h3>No ' + word + 's recorded yet</h3><p>When you finish ' + (k === 'n' ? 'a round of the 30-28 list' : 'a khatma of your revision plan') + ' it is recorded here by itself, with how many days it took. If you finished some before, you can add them yourself.</p></div>';
+    } else {
+      const diff = x.prev === null ? null : x.last - x.prev;
+      const cmp = diff === null ? 'This is your first one.' : diff === 0 ? 'The same as the one before.' : daysTxt(Math.abs(diff)) + (diff < 0 ? ' faster' : ' slower') + ' than the one before.';
+      h += '<div class="card" id="hist-stats"><div class="clock-r hstats">' +
+        '<div><span class="ck">Finished</span><span class="cv">' + x.n + '</span></div>' +
+        '<div><span class="ck">Average</span><span class="cv">' + daysTxt(x.avg) + '</span></div>' +
+        '<div><span class="ck">Fastest</span><span class="cv">' + daysTxt(x.fastest) + '</span></div>' +
+        '<div><span class="ck">Slowest</span><span class="cv">' + daysTxt(x.slowest) + '</span></div></div>' +
+        '<p class="hint">The latest took ' + daysTxt(x.last) + '. ' + cmp + '</p></div>';
+      const shown = list.slice(-14), off = list.length - shown.length;
+      const max = Math.max(...shown.map(khDays), x.avg);
+      const bars = shown.map(r => '<div class="hb"><span class="hv">' + khDays(r) + '</span><i style="height:' + Math.max(3, Math.round(khDays(r) / max * 100)) + '%"></i></div>').join('');
+      const nums = shown.map((r, i) => '<span>' + (off + i + 1) + '</span>').join('');
+      h += '<div class="card" id="hist-chart"><h3 class="chart-h">Days per ' + word + '</h3>' +
+        '<div class="hchart" role="img" aria-label="Days per ' + word + ', oldest to newest: ' + shown.map(khDays).join(', ') + '. Average ' + x.avg + '."><div class="hplot"><div class="avgline" style="bottom:' + Math.round(x.avg / max * 100) + '%"><span>Average ' + x.avg + '</span></div>' + bars + '</div><div class="hnums">' + nums + '</div></div>' +
+        (off ? '<p class="hint">The last 14 are shown.</p>' : '') + '</div>';
+      h += '<div class="card" id="hist-list"><h3 class="chart-h">All ' + word + 's</h3><ul class="hlist">' + list.map((r, i) => ({ r, n: i + 1 })).reverse().map(o => {
+        const r = o.r, cover = r.s ? ' · ' + plural(r.s, 'surah') + (r.g ? ' · ' + plural(r.g, 'page') : '') : '';
+        return '<li class="hrow"><div class="hmain"><span class="hname">' + word.charAt(0).toUpperCase() + word.slice(1) + ' ' + o.n + (r.src === 'm' ? ' <span class="chip c-part">Added by hand</span>' : '') + '</span>' +
+          '<span class="hsub">' + rangeOf(r) + cover + '</span></div><div class="hdays">' + daysTxt(khDays(r)) + '</div>' +
+          '<button class="link hdel" type="button" data-act="hdel" data-key="' + esc(khKey(r)) + '" aria-label="Delete ' + word + ' ' + o.n + '">Delete</button></li>';
+      }).join('') + '</ul></div>';
+    }
+    return h + '<div class="actions"><button class="btn ghost" type="button" data-act="open-hadd">Add a past ' + word + '</button></div>';
+  }
+  function haddSheetHtml() {
+    const k = ui.hk;
+    return '<form id="hadd-form" novalidate><p class="sheet-note">' + (k === 'n' ? 'A round of the 30-28 list' : 'A khatma of your revision plan') + ' that you finished before. It is added to your history only. It does not change the timer that is running now.</p>' +
+      '<div class="fields"><label for="h-from">First day<input id="h-from" name="a" type="date" max="' + today + '" required></label>' +
+      '<label for="h-to">Last day<input id="h-to" name="b" type="date" max="' + today + '" required></label></div>' +
+      '<div id="hadd-preview" class="preview" aria-live="polite">Both days count, so one that began and ended on the same day took 1 day.</div><p id="hadd-err" class="err" role="alert"></p>' +
+      '<div class="sheet-actions"><button class="btn" type="submit">Add to history</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div></form>';
+  }
+  function updateHaddPreview() {
+    const f = $('#hadd-form'), el = $('#hadd-preview');
+    if (!f || !el) return;
+    $('#hadd-err').textContent = '';
+    const a = f.a.value, b = f.b.value;
+    el.textContent = /^\d{4}-\d{2}-\d{2}$/.test(a) && /^\d{4}-\d{2}-\d{2}$/.test(b) && a <= b ? 'That took ' + daysTxt(spanDays(a, b)) + '.' : 'Both days count, so one that began and ended on the same day took 1 day.';
+  }
+  function submitHadd() {
+    const f = $('#hadd-form'), err = $('#hadd-err');
+    snapshot();
+    try { khAdd(st, ui.hk, f.a.value, f.b.value, today); }
+    catch (e) { ui.undoDoc = null; ui.keepUndo = false; err.textContent = e.message; return; }
+    closeSheet(); commit();
+    toast('Added to your history.', true);
   }
 
   /* ---------- the nawafil page ---------- */
@@ -1272,20 +1381,32 @@ if (typeof module !== 'undefined') {
     const q = $('#surah-q') || $('#naf-q');
     const qFocus = q && document.activeElement === q ? q.id : null;
 
-    const sched = buildSchedule(st, today, 14, [ui.sel, today]);
+    let sched = buildSchedule(st, today, 14, [ui.sel, today]);
+    /* a khatma of the plan that is finished is written into the history for good, then the timer starts again */
+    if (ui.settle) {
+      const loud = ui.settle === 'loud';
+      ui.settle = false;
+      if (sched.pass.fresh.length && khCommit(st, sched.pass.fresh)) {
+        if (loud) ui.settled = sched.pass.fresh[sched.pass.fresh.length - 1];
+        st.updatedAt = Date.now(); saveLocal(); queueCloud();
+        sched = buildSchedule(st, today, 14, [ui.sel, today]);
+      }
+    }
     if (!sched.plans[ui.sel]) ui.sel = today;
     ctx = { plans: sched.plans, plan: sched.plans[ui.sel], snaps: sched.snaps, snap: sched.snaps[ui.sel], first: sched.first };
 
     const ms = memorizedSurahs(st), mw = memWeight(st);
     let sub = ms.length ? plural(ms.length, 'surah') + ' in plan · ' + numW(mw) + ' pages · full pass ' + plural(sched.plans[today].cycleN, 'day') : 'Nothing in the revision plan';
-    if (ui.view === 'naf') sub = st.naf.size ? plural(st.naf.size, 'surah') + ' · round ' + (st.nafRound + 1) + ' · ' + nafDoneCount() + ' done' : '30-28 list is empty';
+    if (ui.view === 'hist') sub = plural(khList(st, ui.hk).length, 'khatma') + ' recorded';
+    else if (ui.view === 'naf') sub = st.naf.size ? plural(st.naf.size, 'surah') + ' · round ' + (st.nafRound + 1) + ' · ' + nafDoneCount() + ' done' : '30-28 list is empty';
 
+    const onNaf = ui.view === 'naf' || (ui.view === 'hist' && ui.hk === 'n');
     app.innerHTML =
       '<header class="top"><div class="top-l"><h1>Quran Revision</h1><p class="sub">' + sub + '</p></div>' +
       '<div class="top-r"><button class="btn ghost" type="button" data-act="open-settings">Settings</button></div></header>' +
-      '<div class="tabs" role="tablist" aria-label="Pages"><button type="button" role="tab" id="tab-plan" aria-selected="' + (ui.view !== 'naf') + '" data-act="view" data-view="plan">Plan</button>' +
-      '<button type="button" role="tab" id="tab-naf" aria-selected="' + (ui.view === 'naf') + '" data-act="view" data-view="naf">30-28</button></div>' +
-      '<div role="tabpanel" aria-labelledby="tab-' + (ui.view === 'naf' ? 'naf' : 'plan') + '">' + (ui.view === 'naf' ? nafHtml() : ui.view === 'manage' ? surahsHtml() : planHtml(sched)) + '</div>' +
+      '<div class="tabs" role="tablist" aria-label="Pages"><button type="button" role="tab" id="tab-plan" aria-selected="' + !onNaf + '" data-act="view" data-view="plan">Plan</button>' +
+      '<button type="button" role="tab" id="tab-naf" aria-selected="' + onNaf + '" data-act="view" data-view="naf">30-28</button></div>' +
+      '<div role="tabpanel" aria-labelledby="tab-' + (onNaf ? 'naf' : 'plan') + '">' + (ui.view === 'hist' ? histHtml() : ui.view === 'naf' ? nafHtml() : ui.view === 'manage' ? surahsHtml() : planHtml(sched)) + '</div>' +
       '<p class="foot"><span id="sync" data-state="' + ui.sync + '">' + SYNC_TXT[ui.sync] + '</span></p>';
 
     paint(app);
@@ -1371,16 +1492,15 @@ if (typeof module !== 'undefined') {
     for (let s = 1; s <= 114; s++) opts.push('<option value="' + s + '"' + (s === lf.s ? ' selected' : '') + '>' + s + '. ' + esc(NAMES[s - 1]) + ' (' + spanTxt(S_FROM[s], S_TO[s]) + ')' + (st.naf.has(s) ? ' · 30-28' : '') + '</option>');
     const redo = lf.kind === 'redo';
     return '<form id="lesson-form" novalidate>' +
-      '<div class="seg" role="group" aria-label="Kind of lesson"><button type="button" data-act="lf-kind" data-kind="new" aria-pressed="' + !redo + '">New lesson</button><button type="button" data-act="lf-kind" data-kind="redo" aria-pressed="' + redo + '">Re-memorized</button></div>' +
       '<p class="sheet-note">' + (redo
-        ? 'A surah you forgot and memorized again. It is still fragile, so it is revised daily for 10 days, then every 2nd day until day 30, then every 4th day until day 60, before it joins regular review. It counts inside your ' + st.cap + '-page day.'
-        : 'Something you memorized for the first time. It is revised daily for the next 10 days before it joins regular review, and counts inside your ' + st.cap + '-page day.') + '</p>' +
+        ? 'A surah you forgot and memorized again goes into the 10-day memorization plan: revised daily for the next 10 days, then regular revision. It counts inside your ' + st.cap + '-page day.'
+        : 'Something you memorized for the first time. It is revised daily for the next 10 days before it joins regular revision, and counts inside your ' + st.cap + '-page day.') + '</p>' +
       '<label for="l-surah">Surah<select id="l-surah" name="s">' + opts.join('') + '</select></label>' +
       '<div class="fields"><label for="l-from">From page<input id="l-from" name="from" type="number" inputmode="numeric" min="' + S_FROM[lf.s] + '" max="' + S_TO[lf.s] + '" value="' + lf.from + '" required></label>' +
       '<label for="l-to">To page<input id="l-to" name="to" type="number" inputmode="numeric" min="' + S_FROM[lf.s] + '" max="' + S_TO[lf.s] + '" value="' + lf.to + '" required></label>' +
       '<label for="l-date">' + (redo ? 'Re-memorized on' : 'Learned on') + '<input id="l-date" name="date" type="date" max="' + today + '" value="' + esc(lf.date) + '" required></label></div>' +
       '<div id="lesson-preview" class="preview" aria-live="polite"></div><p id="lesson-err" class="err" role="alert"></p>' +
-      '<div class="sheet-actions"><button class="btn" type="submit">' + (redo ? 'Start fragile plan' : 'Add lesson') + '</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div></form>';
+      '<div class="sheet-actions"><button class="btn" type="submit">' + (redo ? 'Add to 10-day plan' : 'Add lesson') + '</button><button class="btn ghost" type="button" data-act="close">Cancel</button></div></form>';
   }
 
   function extraSheetHtml() {
@@ -1406,20 +1526,18 @@ if (typeof module !== 'undefined') {
     const s = ui.sheetS, tdn = dayNum(today);
     const set = st.mem[s] || new Set();
     const ls = lessonsOf(st, s, tdn);
-    const inNew = new Set(), inRedo = new Set();
-    for (const l of ls) for (const p of l.pages) (l.kind === 'new' ? inNew : inRedo).add(p);
+    const inNew = new Set();
+    for (const l of ls) for (const p of l.pages) inNew.add(p);
     let grid = '';
     for (const p of allPages(s)) {
       const on = set.has(p);
-      grid += '<button type="button" class="pg' + (on ? ' on' : '') + (on && inNew.has(p) ? ' rec' : '') + (on && inRedo.has(p) ? ' frag' : '') + '" data-act="surah-page" data-s="' + s + '" data-p="' + p + '" aria-pressed="' + on + '" aria-label="Page ' + p + '">' + p + '</button>';
+      grid += '<button type="button" class="pg' + (on ? ' on' : '') + (on && inNew.has(p) ? ' rec' : '') + '" data-act="surah-page" data-s="' + s + '" data-p="' + p + '" aria-pressed="' + on + '" aria-label="Page ' + p + '">' + p + '</button>';
     }
     let plan = '';
     if (ls.length) {
-      plan = '<div class="preview">' + ls.map(l => l.kind === 'new'
-        ? '<div><strong>10-day revision.</strong> ' + rangeTxt(l.pages) + ', ' + (l.day === 0 ? 'learned today' : 'day ' + l.day + ' of ' + WINDOW) + '.</div>'
-        : '<div><strong>Fragile plan.</strong> ' + rangeTxt(l.pages) + ', ' + (l.day === 0 ? 're-memorized today' : 'day ' + l.day + ' of ' + REDO_END) + '.</div>').join('') + '</div>';
+      plan = '<div class="preview">' + ls.map(l => '<div><strong>10-day memorization.</strong> ' + rangeTxt(l.pages) + ', ' + (l.day === 0 ? 'memorized today' : 'day ' + l.day + ' of ' + WINDOW) + '.</div>').join('') + '</div>';
     }
-    return '<p class="sheet-note">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '. Tap the pages you have memorized, and the surah completes itself once every page is ticked. For pages you learned recently, use Just memorized it so their revision starts. Amber pages are in their 10-day revision, red pages are in the fragile plan.</p>' +
+    return '<p class="sheet-note">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '. Tap the pages you have memorized, and the surah completes itself once every page is ticked. For pages you learned recently, use Just memorized it so their 10 days start. Amber pages are in their 10-day memorization.</p>' +
       '<div class="juz-tools"><button class="link" type="button" data-act="surah-all" data-s="' + s + '">Select whole surah</button><button class="link" type="button" data-act="surah-none" data-s="' + s + '">Remove from memorized</button></div>' +
       '<div class="grid">' + grid + '</div>' + plan +
       '<div class="setting"><h3>Revision plan</h3><p class="hint">Regular review is the default. Use these when this surah needs more attention than that.</p>' +
@@ -1435,7 +1553,7 @@ if (typeof module !== 'undefined') {
     if (!st.naf.has(s)) return '<p class="empty">This surah is not in the 30-28 list any more.</p>';
     return '<p class="sheet-note">' + spanTxt(S_FROM[s], S_TO[s]) + ' · Juz ' + surahJuzSpan(s) + ' · ' + fmtW(S_W[s]) + '. In your 30-28 list, so it is not part of the daily revision plan.</p>' +
       '<div class="preview">' + (done ? '<strong>' + recitedTxt(s) + '.</strong> It stays ticked until every surah in the list has been ticked.' : '<strong>Not recited yet this round.</strong> Tick it on the list when you recite it in nawafil.') + '</div>' +
-      '<div class="setting"><h3>Back to revision</h3><p class="hint">If you start to forget it, move it back to the daily plan. For a surah you forgot and learned again, use the fragile plan.</p>' +
+      '<div class="setting"><h3>Back to revision</h3><p class="hint">If you start to forget it, move it back to the daily plan. For a surah you forgot and memorized again, use Forgot it and re-memorized.</p>' +
       '<div class="sheet-actions"><button class="btn" type="button" data-act="naf-to-plan" data-s="' + s + '">Move to revision plan</button><button class="btn ghost" type="button" data-act="lesson-for" data-kind="redo" data-s="' + s + '">Forgot it and re-memorized</button></div></div>' +
       '<div class="setting"><h3>Remove</h3><p class="hint">Takes it off the list without adding it to the plan.</p>' +
       '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="naf-remove" data-s="' + s + '">Remove from list</button></div></div>';
@@ -1468,12 +1586,13 @@ if (typeof module !== 'undefined') {
     if (ui.sheet === 'surah') return { title: ui.sheetS + '. ' + NAMES[ui.sheetS - 1], html: surahSheetHtml() };
     if (ui.sheet === 'naf') return { title: ui.sheetS + '. ' + NAMES[ui.sheetS - 1], html: nafSheetHtml() };
     if (ui.sheet === 'nafadd') return { title: 'Add to 30-28 list', html: nafAddSheetHtml() };
+    if (ui.sheet === 'hadd') return { title: 'Add a past ' + (ui.hk === 'n' ? 'round' : 'khatma'), html: haddSheetHtml() };
     if (ui.sheet === 'settings') {
       const json = JSON.stringify(serialize(st));
       return { title: 'Settings', html: appearanceHtml() +
         '<div class="setting"><label for="cap-input">Pages per day (3 juz ≈ 60)<input id="cap-input" type="number" inputmode="numeric" min="20" max="120" value="' + st.cap + '"></label>' +
         '<p class="hint">The surahs in your plan are put in order from longest to shortest and dealt out one day at a time. A full pass takes as many days as it needs to stay under this limit, and then the cycle starts again. Surahs are never split across days (only very long ones are cut in two), so days land a little under the limit. At 60 a full pass of all 604 pages takes 13 days.</p></div>' +
-        '<div class="setting"><h3>Start fresh</h3><p class="hint">Clears every tick, missed day and “last reviewed” age in the revision plan, and makes today day 1. Your memorized surahs, lessons, focus marks, 30-28 list and settings stay.</p>' +
+        '<div class="setting"><h3>Start fresh</h3><p class="hint">Clears every tick, missed day and “last reviewed” age in the revision plan, and makes today day 1. Your memorized surahs, lessons, 30-28 list, khatma history and settings stay.</p>' +
         '<div class="sheet-actions"><button class="btn ghost" type="button" data-act="fresh-start" id="reset-btn">Start fresh today</button></div><p id="reset-msg" class="hint" role="status"></p></div>' +
         '<div class="setting"><h3>Backup</h3><p class="hint">Your progress is saved to your account when you are signed in. This text is a copy you can keep. To restore, paste a backup over it.</p>' +
         '<textarea id="backup-text" rows="5" spellcheck="false" aria-label="Backup text">' + esc(json) + '</textarea>' +
@@ -1540,9 +1659,8 @@ if (typeof module !== 'undefined') {
     const set = st.mem[l.s] || new Set();
     const already = pages.filter(p => set.has(p)).length;
     let txt = NAMES[l.s - 1] + ' · ' + spanTxt(l.from, l.to) + ' · ' + fmtW(w) + '. ';
-    if (l.kind === 'new') txt += 'Revised daily from ' + shortDate(dateStr(dn + 1)) + ' to ' + shortDate(dateStr(dn + WINDOW)) + ', then it joins regular review.';
-    else txt += 'Revised daily until ' + shortDate(dateStr(dn + 10)) + ', every 2nd day until ' + shortDate(dateStr(dn + 30)) + ', every 4th day until ' + shortDate(dateStr(dn + REDO_END)) + ', then regular review.';
-    if (already) txt += ' ' + plural(already, 'of these page') + ' already memorized; the ' + (l.kind === 'new' ? '10-day' : 'fragile') + ' clock restarts for them.';
+    txt += 'Revised daily from ' + shortDate(dateStr(dn + 1)) + ' to ' + shortDate(dateStr(dn + WINDOW)) + ', then it joins regular revision.';
+    if (already) txt += ' ' + plural(already, 'of these page') + ' already memorized; their 10-day clock restarts.';
     const after = new Set([...set, ...pages]).size, pc = pageCount(l.s);
     txt += after >= pc ? ' This completes the surah.' : ' The surah will be at ' + after + '/' + pc + ' pages.';
     if (st.naf.has(l.s)) txt += ' It is in your 30-28 list, so it will leave the list and join the revision plan.';
@@ -1583,28 +1701,20 @@ if (typeof module !== 'undefined') {
     const act = el.dataset.act;
     if (act === 'tick') {
       const set = st.done[ui.sel] || new Set();
+      snapshot();
       setDone(st, ui.sel, [el.dataset.key], !set.has(el.dataset.key));
-      commit();
-    } else if (act === 'tag') {
-      const s = +el.dataset.s;
-      setTag(st, s, !st.tags.has(s));
       commit();
     } else if (act === 'tickall') {
       const plan = ctx.plan, set = st.done[ui.sel] || new Set(), sec = el.dataset.sec;
       let units = [];
-      if (sec === 'new') units = plan.newU;
-      else if (sec === 'recent') units = plan.recentU;
-      else if (sec === 'redo') units = plan.redoU;
+      if (sec === 'mem') units = [...plan.newU, ...plan.recentU];
       else if (sec === 'fill') units = plan.fillU;
       else if (sec === 'extra') units = [...set].filter(k => !plan.keys.has(k) && plan.all.has(k)).map(k => plan.all.get(k));
       const keys = units.map(u => u.key);
+      snapshot();
       setDone(st, ui.sel, keys, !keys.every(k => set.has(k)));
       commit();
-    } else if (act === 'busy') {
-      if (st.busy[ui.sel]) delete st.busy[ui.sel]; else st.busy[ui.sel] = true;
-      commit();
-    } else if (act === 'filter') { ui.filter = el.dataset.f; render(); }
-    else if (act === 'sfilter') { ui.sf = el.dataset.f; render(); }
+    } else if (act === 'sfilter') { ui.sf = el.dataset.f; render(); }
     else if (act === 'nfilter') { ui.nf = el.dataset.f; render(); }
     else if (act === 'view') { ui.view = el.dataset.view; render(); window.scrollTo(0, 0); }
     else if (act === 'naf-tick') {
@@ -1614,7 +1724,14 @@ if (typeof module !== 'undefined') {
       const round = st.nafRound;
       const completed = nafTick(st, s, on, today);
       commit();
-      if (completed) toast('Round ' + (round + 1) + ' complete. The list is ticked clear for round ' + (round + 2) + '.', true);
+      if (completed) { const r = khList(st, 'n').pop(); toast('Round ' + (round + 1) + ' complete in ' + daysTxt(khDays(r)) + '. The list is ticked clear for round ' + (round + 2) + '.', true); }
+    }
+    else if (act === 'open-hist') { ui.hk = el.dataset.k; ui.view = 'hist'; render(); window.scrollTo(0, 0); }
+    else if (act === 'hkind') { ui.hk = el.dataset.k; render(); }
+    else if (act === 'open-hadd') openSheet('hadd');
+    else if (act === 'hdel') {
+      snapshot();
+      if (khRemove(st, el.dataset.key)) { commit(); toast('Deleted from your history.', true); } else { ui.undoDoc = null; ui.keepUndo = false; }
     }
     else if (act === 'open-naf') { ui.sheetS = +el.dataset.s; openSheet('naf'); }
     else if (act === 'open-nafadd') openSheet('nafadd');
@@ -1651,7 +1768,6 @@ if (typeof module !== 'undefined') {
     else if (act === 'mode') { st.theme.mode = el.dataset.mode; applyTheme(); syncThemeControls(); commit(); }
     else if (act === 'open-lesson') openLesson(el.dataset.kind || 'new');
     else if (act === 'lesson-for') openLesson(el.dataset.kind, +el.dataset.s);
-    else if (act === 'lf-kind') { if (ui.lf && ui.lf.kind !== el.dataset.kind) relesson({ kind: el.dataset.kind, resetPages: true }, '[data-act="lf-kind"][data-kind="' + el.dataset.kind + '"]'); }
     else if (act === 'open-extra') openSheet('extra');
     else if (act === 'open-settings') openSheet('settings');
     else if (act === 'open-surah') { ui.sheetS = +el.dataset.s; openSheet('surah'); }
@@ -1660,6 +1776,7 @@ if (typeof module !== 'undefined') {
       const s = +el.dataset.s, rv = todayReview();
       const keys = rv.byS[s] || [];
       const on = !(keys.length && keys.every(k => rv.doneSet.has(k)));
+      snapshot();
       setDone(st, today, keys, on);
       commit();
     } else if (act === 'mem-surah') {
@@ -1725,6 +1842,7 @@ if (typeof module !== 'undefined') {
     if (e.target && e.target.id === 'surah-q') { ui.q = e.target.value; renderSurahList(); return; }
     if (e.target && e.target.id === 'naf-q') { ui.nq = e.target.value; renderNafList(); return; }
     if (e.target.closest && e.target.closest('#lesson-form')) updateLessonPreview();
+    if (e.target.closest && e.target.closest('#hadd-form')) updateHaddPreview();
   });
   document.addEventListener('change', e => {
     if (!e.target) return;
@@ -1734,7 +1852,10 @@ if (typeof module !== 'undefined') {
       if (v !== st.cap) { st.cap = v; commit(); }
     } else if (e.target.id === 'l-surah' && ui.lf) relesson({ s: Number(e.target.value), resetPages: true }, '#l-surah');
   });
-  document.addEventListener('submit', e => { if (e.target && e.target.id === 'lesson-form') { e.preventDefault(); submitLesson(); } });
+  document.addEventListener('submit', e => {
+    if (e.target && e.target.id === 'lesson-form') { e.preventDefault(); submitLesson(); }
+    else if (e.target && e.target.id === 'hadd-form') { e.preventDefault(); submitHadd(); }
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.sheet) closeSheet(); });
 
   /* ---------- midnight rollover ---------- */
